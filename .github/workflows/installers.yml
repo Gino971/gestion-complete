@@ -1,0 +1,73 @@
+name: Build and publish installers
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Mac Intel
+            runner: macos-15-intel
+            platform: mac
+            arch: x64
+          - label: Mac Apple Silicon
+            runner: macos-15
+            platform: mac
+            arch: arm64
+          - label: Windows
+            runner: windows-latest
+            platform: win
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --omit=optional
+      - run: npm test
+      - name: Build installer
+        run: npm run build:${{ matrix.platform }} -- --${{ matrix.arch }} --publish never
+      - name: Verify Mac application signature
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: find dist -maxdepth 2 -name '*.app' -type d -exec codesign --verify --deep --strict --verbose=2 '{}' \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: release-assets
+      - name: Publish completed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Gestion complète ${tag#v}" --notes-file RELEASE_NOTES.txt
+          gh release upload "$tag" release-assets/* --clobber
+          gh release edit "$tag" --draft=false --latest

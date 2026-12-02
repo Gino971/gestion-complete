@@ -1,0 +1,88 @@
+{
+  "name": "gestion-tournoi-tarot",
+  "version": "1.1.0",
+  "description": "Gestion complète des tournois de tarot",
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build:all": "electron-builder --mac --win",
+    "test:ui": "electron scripts/check-rotation-ui.cjs",
+    "vendor:pdf": "node scripts/sync-pdf-vendor.mjs",
+    "build:web": "node scripts/build-pages.mjs",
+    "test:web": "electron scripts/check-pages-ui.cjs"
+  },
+  "author": "Gino Mollo",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^40.1.0",
+    "electron-builder": "^26.7.0",
+    "eslint": "^8.57.1",
+    "eslint-config-standard": "^17.1.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-node": "^11.1.0",
+    "eslint-plugin-promise": "^6.6.0",
+    "jsdom": "^28.1.0",
+    "pdfjs-dist": "6.5.438"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "@noble/hashes": "1.8.0"
+    }
+  },
+  "build": {
+    "appId": "com.ginomollo.gestiontournoitarot",
+    "files": [
+      "main.cjs",
+      "preload.js",
+      "printing.cjs",
+      "display-runtime.cjs",
+      "frontend/**/*",
+      "!frontend/package*.json",
+      "!frontend/main.cjs",
+      "!frontend/preload.js",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "frontend/build/defaults",
+        "to": "defaults"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.card-games",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "identity": "-",
+      "icon": "frontend/build/icon.icns",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "frontend/build/icon.ico"
+    },
+    "linux": {
+      "target": "AppImage"
+    },
+    "artifactName": "Gestion-Complete-${version}-${os}-${arch}.${ext}",
+    "npmRebuild": false,
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Gestion complète"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Gino971/gestion-complete.git"
+  },
+  "homepage": "https://gino971.github.io/gestion-complete/"
+}

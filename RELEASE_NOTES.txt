@@ -1,0 +1,17 @@
+Gestion complète 1.1.0
+
+- Rotations équilibrées avec limitation des rencontres répétées.
+- Échanges de joueurs, annulation/rétablissement et conservation de l’historique.
+- Attribution des places Nord avant le tirage.
+- Récapitulatif des répétitions sur tout le plan, hors manche en serpentin.
+- Parcours des joueurs et fiches PDF : quatre fiches par page A4.
+- Bibliothèque d’arbitrage, recherche et import de documents PDF/TXT avec archives.
+- Scores alignés à droite, totaux agrandis et en gras.
+- Mode d’affichage stable sur Mac pour éviter les coupures graphiques observées.
+- Impression directe sur Mac, avec choix de l’imprimante et des copies.
+
+Téléchargements : Mac Intel (mac-x64), Mac Apple Silicon (mac-arm64),
+Windows 64 bits (win-x64). Les versions Mac ne sont pas signées Apple Developer.
+
+Version web : https://gino971.github.io/gestion-complete/
+Les données restent sur l’appareil ; utilisez Sauvegarde/Restauration pour les transférer.
