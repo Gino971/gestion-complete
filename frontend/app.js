@@ -71,7 +71,7 @@ import * as dialogsApi from './lib/dialogs.js?v=30'
 import { initComposition } from './lib/composition.js?v=30'
 
 // Version badge
-const APP_VERSION = '1.1.3'
+const APP_VERSION = '1.1.4'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return

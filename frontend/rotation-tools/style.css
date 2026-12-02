@@ -16,3 +16,9 @@ body > main { padding-top:calc(var(--gestion-header-height,56px) + 12px); }
 #rt-printer-controls select { max-width:360px; }
 #rt-print-copies { width:80px; }
 #rt-printer-controls input, #rt-printer-controls select { padding:8px; background:#0b1528; color:#e2e8f0; border:1px solid #335373; border-radius:7px; font:inherit; }
+
+/* Exchanges are available only in the table-card view, not the player list. */
+#screen-plan:has(#plan-view-toggle:checked) > .rt-toolbar,
+#screen-plan:has(#plan-view-toggle:checked) > .rt-hint {
+  display: none;
+}

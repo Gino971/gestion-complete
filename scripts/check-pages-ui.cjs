@@ -70,7 +70,7 @@ app.whenReady().then(async()=>{
     await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
       assert(!window.electronAPI,'desktop API leaked into browser')
-      const app=await import('./app.js?v=1.1.3'),api=await import('./api.js?v=31')
+      const app=await import('./app.js?v=1.1.4'),api=await import('./api.js?v=31')
       assert((await api.loadJoueursTournoi()).length===14,'browser persistence failed')
       await app.updateRotationsDisplay()
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
