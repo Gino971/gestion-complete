@@ -7,7 +7,7 @@ const pageHeight = 297 * mm
 
 // Draw a real A4 document locally: mobile sharing does not need AirPrint,
 // a print dialog, a server, or access to the browser's saved session elsewhere.
-export async function createTrackingSheetsPdf(plan, playerId = 0) {
+export async function createTrackingSheetsPdf (plan, playerId = 0) {
   if (!plan || !Number.isInteger(plan.count) || plan.count < 1) throw new Error('Plan indisponible.')
   if (!Number.isInteger(playerId) || playerId < 0 || playerId > plan.count) throw new Error('Joueur introuvable.')
   const document = await PDFDocument.create()

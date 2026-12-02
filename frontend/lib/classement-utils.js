@@ -12,7 +12,7 @@
  * @returns {Array<Array>} new classement rows where each row has the form
  *   [name, scoreForDate1, scoreForDate2, ...] (dates sorted asc).
  */
-export function buildClassementFromRecap(recap, persisted = []) {
+export function buildClassementFromRecap (recap, persisted = []) {
   const dates = Array.isArray(recap) ? recap.map(t => t.date).sort() : []
   const rowsMap = new Map()
 

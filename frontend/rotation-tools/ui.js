@@ -2,273 +2,273 @@ import { clone, signature, optimizePlan, exchange, encounters, itinerary, isMort
 import { createTrackingSheetsPdf } from './print-pdf.js'
 import { initLibrary, readLibrary, writeLibrary } from './library.js'
 
-const STORE='gestion_rotation_tools_v1'
-export function initRotationTools(api) {
-  const $=id=>document.getElementById(id)
-  const header=document.querySelector('body > header')
+const STORE = 'gestion_rotation_tools_v1'
+export function initRotationTools (api) {
+  const $ = id=>document.getElementById(id)
+  const header = document.querySelector('body > header')
   if (header && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--gestion-header-height',`${header.getBoundingClientRect().height}px`)
+    document.documentElement.style.setProperty('--gestion-header-height', `${header.getBoundingClientRect().height}px`)
   }).observe(header)
-  let history=null, selection=null, dragged=null, pdfUrl=null, committing=false, previewTask=null
-  try {history=JSON.parse(localStorage.getItem(STORE)||'null')}catch{}
-  const persist=()=>{localStorage.setItem(STORE,JSON.stringify(history))}
-  const report=error=>api.notify(error.message || String(error))
-  const run=fn=>async event=>{try{await fn(event)}catch(error){await report(error)}}
-  function prepare(rotations) {
+  let history = null, selection = null, dragged = null, pdfUrl = null, committing = false, previewTask = null
+  try {history = JSON.parse(localStorage.getItem(STORE) || 'null')} catch {}
+  const persist = ()=>{localStorage.setItem(STORE, JSON.stringify(history))}
+  const report = error=>api.notify(error.message || String(error))
+  const run = fn=>async event=>{try {await fn(event)} catch (error){await report(error)}}
+  function prepare (rotations) {
     if (!rotations || !Object.keys(rotations).length) return rotations
-    const input=signature(rotations), key=api.context()
-    if (history?.key===key && signature(history.current)===input) return rotations
-    if (history?.key===key && signature(history.source)===input) return clone(history.current)
+    const input = signature(rotations), key = api.context()
+    if (history?.key === key && signature(history.current) === input) return rotations
+    if (history?.key === key && signature(history.source) === input) return clone(history.current)
     // New movement/roster/round count: retain already edited prefix only when
     // it derives from the exact same initial source and tournament context.
-    let source=clone(rotations), current=clone(rotations), original, undo=[], redo=[]
-    const special=Object.values(current).some(ts=>ts.some(t=>t.joueurs.some(isMort)||t.joueurs.length!==4))
-    const fixed=api.fixedPrefix()
-    if (special && api.mode()!=='exclu') current=optimizePlan(current,Math.max(1,fixed),fixed)
-    original=clone(current)
-    if (history?.key===key) {
-      const oldKeys=Object.keys(history.source),keys=Object.keys(source)
-      const shared=Math.min(oldKeys.length,keys.length)
-      if (shared && signature(Object.fromEntries(keys.slice(0,shared).map((k,i)=>[k,source[k]])))===signature(Object.fromEntries(oldKeys.slice(0,shared).map(k=>[k,history.source[k]])))) {
-        for (let i=0;i<shared;i++) current[keys[i]]=clone(history.current[oldKeys[i]])
-        if (special && keys.length>shared) current=optimizePlan(current,shared,shared)
+    let source = clone(rotations), current = clone(rotations), original, undo = [], redo = []
+    const special = Object.values(current).some(ts=>ts.some(t=>t.joueurs.some(isMort) || t.joueurs.length !== 4))
+    const fixed = api.fixedPrefix()
+    if (special && api.mode() !== 'exclu') current = optimizePlan(current, Math.max(1, fixed), fixed)
+    original = clone(current)
+    if (history?.key === key) {
+      const oldKeys = Object.keys(history.source), keys = Object.keys(source)
+      const shared = Math.min(oldKeys.length, keys.length)
+      if (shared && signature(Object.fromEntries(keys.slice(0, shared).map((k, i)=>[k, source[k]]))) === signature(Object.fromEntries(oldKeys.slice(0, shared).map(k=>[k, history.source[k]])))) {
+        for (let i = 0;i < shared;i++) current[keys[i]] = clone(history.current[oldKeys[i]])
+        if (special && keys.length > shared) current = optimizePlan(current, shared, shared)
         const adapt = snapshot => {
-          let result=clone(original)
-          for (let i=0;i<shared;i++) result[keys[i]]=clone(snapshot[oldKeys[i]])
-          if (special && keys.length>shared) result=optimizePlan(result,shared,shared)
+          let result = clone(original)
+          for (let i = 0;i < shared;i++) result[keys[i]] = clone(snapshot[oldKeys[i]])
+          if (special && keys.length > shared) result = optimizePlan(result, shared, shared)
           return result
         }
-        original=adapt(history.original)
-        undo=history.undo.map(adapt);redo=history.redo.map(adapt)
+        original = adapt(history.original)
+        undo = history.undo.map(adapt);redo = history.redo.map(adapt)
       }
     }
-    history={key,source,original,current:clone(current),undo,redo}
+    history = { key, source, original, current: clone(current), undo, redo }
     persist()
     return current
   }
-  async function commit(next,action='exchange') {
+  async function commit (next, action = 'exchange') {
     if (committing) return
-    committing=true
-    try { await applyCommit(next,action) } finally { committing=false }
+    committing = true
+    try { await applyCommit(next, action) } finally { committing = false }
   }
-  async function applyCommit(next,action) {
-    const before=api.get()
-    const keys=Object.keys(before)
-    const changed=keys.flatMap((key,i)=>signature({[key]:before[key]})!==signature({[key]:next[key]})?[i]:[])
+  async function applyCommit (next, action) {
+    const before = api.get()
+    const keys = Object.keys(before)
+    const changed = keys.flatMap((key, i)=>signature({ [key]: before[key] }) !== signature({ [key]: next[key] }) ? [i] : [])
     if (!changed.length) return
     await api.assertEditable(changed)
-    const previous=clone(history)
-    if(action==='undo') {history.redo.push(clone(before));history.undo.pop()}
-    else if(action==='redo') {history.undo.push(clone(before));history.redo.pop()}
-    else {history.undo.push(clone(before));history.redo=[]}
-    history.current=clone(next)
-    try{persist()}catch(error){history=previous;throw error}
-    selection=null
+    const previous = clone(history)
+    if (action === 'undo') {history.redo.push(clone(before));history.undo.pop()}
+    else if (action === 'redo') {history.undo.push(clone(before));history.redo.pop()}
+    else {history.undo.push(clone(before));history.redo = []}
+    history.current = clone(next)
+    try {persist()} catch (error){history = previous;throw error}
+    selection = null
     api.set(clone(next))
     await api.refresh()
     render()
   }
-  async function select(round,name) {
-    if (!selection || selection.round!==round || selection.name===name) {selection={round,name};decorate();return}
-    await commit(exchange(api.get(),round,selection.name,name))
+  async function select (round, name) {
+    if (!selection || selection.round !== round || selection.name === name) {selection = { round, name };decorate();return}
+    await commit(exchange(api.get(), round, selection.name, name))
   }
-  function decorate() {
-    const rotations=api.get()
+  function decorate () {
+    const rotations = api.get()
     if (!rotations) return
-    const result=$('rotations-result'),sections=[...result.querySelectorAll('.rotation-block')]
-    const regular=encounterPlan(rotations,api.serpentinRound())
-    const stats=encounters(regular), regularKeys=Object.keys(regular)
-    sections.forEach((section,round)=>{
-      const heading=section.querySelector('h3')
-      if(heading && !heading.querySelector('.rt-repeat')) {
-        const summary=document.createElement('span');summary.className='rt-repeat';summary.textContent=regularKeys.includes(Object.keys(rotations)[round]) ? ` · ${stats.totals[regularKeys.indexOf(Object.keys(rotations)[round])]} répétition(s) cumulée(s)` : ' · Serpentin : hors récapitulatif';heading.append(summary)
+    const result = $('rotations-result'), sections = [...result.querySelectorAll('.rotation-block')]
+    const regular = encounterPlan(rotations, api.serpentinRound())
+    const stats = encounters(regular), regularKeys = Object.keys(regular)
+    sections.forEach((section, round)=>{
+      const heading = section.querySelector('h3')
+      if (heading && !heading.querySelector('.rt-repeat')) {
+        const summary = document.createElement('span');summary.className = 'rt-repeat';summary.textContent = regularKeys.includes(Object.keys(rotations)[round]) ? ` · ${stats.totals[regularKeys.indexOf(Object.keys(rotations)[round])]} répétition(s) cumulée(s)` : ' · Serpentin : hors récapitulatif';heading.append(summary)
       }
-      section.querySelectorAll('.table-card').forEach((card,tableIndex)=>{
-        const table=Object.values(rotations)[round]?.[tableIndex]
-        if(!table)return
-        const seats=['.table-seat-north','.table-seat-south','.table-seat-east','.table-seat-west','.table-seat-exemption','.table-seat-exemption-2']
-        table.joueurs.forEach((player,index)=>{
-          const seat=card.querySelector(seats[index])
+      section.querySelectorAll('.table-card').forEach((card, tableIndex)=>{
+        const table = Object.values(rotations)[round]?.[tableIndex]
+        if (!table) return
+        const seats = ['.table-seat-north', '.table-seat-south', '.table-seat-east', '.table-seat-west', '.table-seat-exemption', '.table-seat-exemption-2']
+        table.joueurs.forEach((player, index)=>{
+          const seat = card.querySelector(seats[index])
           if (!seat || isMort(player)) return
-          seat.tabIndex=0;seat.setAttribute('role','button');seat.setAttribute('aria-label',`Échanger ${player.nom}, manche ${round+1}`)
-          const selected=selection?.round===round && selection.name===player.nom
-          seat.classList.toggle('rt-selected',selected);seat.setAttribute('aria-pressed',String(selected));seat.draggable=true
-          seat.onclick=run(()=>select(round,player.nom))
-          seat.onkeydown=run(event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();return select(round,player.nom)}})
-          seat.ondragstart=event=>{dragged={round,name:player.nom};event.dataTransfer.setData('text/plain',player.nom)}
-          seat.ondragover=event=>{if(dragged?.round===round)event.preventDefault()}
-          seat.ondrop=run(async event=>{event.preventDefault();const from=dragged;dragged=null;if(from?.round===round && from.name!==player.nom)await commit(exchange(api.get(),round,from.name,player.nom))})
-          seat.ondragend=()=>{dragged=null}
+          seat.tabIndex = 0;seat.setAttribute('role', 'button');seat.setAttribute('aria-label', `Échanger ${player.nom}, manche ${round + 1}`)
+          const selected = selection?.round === round && selection.name === player.nom
+          seat.classList.toggle('rt-selected', selected);seat.setAttribute('aria-pressed', String(selected));seat.draggable = true
+          seat.onclick = run(()=>select(round, player.nom))
+          seat.onkeydown = run(event=>{if (['Enter', ' '].includes(event.key)){event.preventDefault();return select(round, player.nom)}})
+          seat.ondragstart = event=>{dragged = { round, name: player.nom };event.dataTransfer.setData('text/plain', player.nom)}
+          seat.ondragover = event=>{if (dragged?.round === round)event.preventDefault()}
+          seat.ondrop = run(async event=>{event.preventDefault();const from = dragged;dragged = null;if (from?.round === round && from.name !== player.nom) await commit(exchange(api.get(), round, from.name, player.nom))})
+          seat.ondragend = ()=>{dragged = null}
         })
       })
     })
   }
-  function render() {
-    const rotations=api.visible()
-    $('rt-undo').disabled=!history?.undo?.length
-    $('rt-redo').disabled=!history?.redo?.length
-    $('rt-reset').disabled=!history || signature(history.current)===signature(history.original)
-    const names=[...new Set([...(api.players()||[]).filter(n=>!isMort({nom:n})),...Object.values(rotations||{}).flatMap(ts=>ts.flatMap(t=>t.joueurs.filter(p=>!isMort(p)).map(p=>p.nom)))])].sort((a,b)=>a.localeCompare(b,'fr'))
-    const selected=$('rt-player').value
-    $('rt-player').replaceChildren(new Option('Tous les joueurs',''))
-    names.forEach(name=>$('rt-player').append(new Option(name,name)))
-    if(names.includes(selected))$('rt-player').value=selected
+  function render () {
+    const rotations = api.visible()
+    $('rt-undo').disabled = !history?.undo?.length
+    $('rt-redo').disabled = !history?.redo?.length
+    $('rt-reset').disabled = !history || signature(history.current) === signature(history.original)
+    const names = [...new Set([...(api.players() || []).filter(n=>!isMort({ nom: n })), ...Object.values(rotations || {}).flatMap(ts=>ts.flatMap(t=>t.joueurs.filter(p=>!isMort(p)).map(p=>p.nom)))])].sort((a, b)=>a.localeCompare(b, 'fr'))
+    const selected = $('rt-player').value
+    $('rt-player').replaceChildren(new Option('Tous les joueurs', ''))
+    names.forEach(name=>$('rt-player').append(new Option(name, name)))
+    if (names.includes(selected))$('rt-player').value = selected
     $('rt-itineraries').replaceChildren();$('rt-encounters').replaceChildren()
-    if ((!rotations || !Object.keys(rotations).length) && !history?.current) { $('rt-summary').textContent='Préparez un tirage ou une composition pour consulter les rencontres.';return }
-    const planned=api.get() || history?.current || {}
-    const encounterRounds=encounterPlan(planned,api.serpentinRound())
-    const stats=encounters(encounterRounds)
-    const roundCount=Object.keys(encounterRounds).length
-    const prefix=`Plan complet hors serpentin · ${roundCount} manche(s)`
-    $('rt-summary').textContent=`${prefix} · ${stats.totals.at(-1)||0} répétition(s) au total. Exempts compris, morts exclus.${roundCount?'':' Aucune manche à analyser pour cette sélection.'}`
-    for (const [name,row] of stats.stats) {
-      const repeats=[...row.pairs].filter(([,n])=>n>1)
-      const card=document.createElement('article');card.className='rt-card'
-      const heading=document.createElement('h3');heading.textContent=name
-      const text=document.createElement('p');text.textContent=repeats.length?repeats.map(([other,n])=>`${other} : ensemble sur ${n} manches → ${n-1} répétition${n > 2 ? 's' : ''}`).join(' · '):'Aucune répétition'
-      const visits=document.createElement('p');visits.textContent=`Tables à 3 : ${row.three} · Tables à 5 : ${row.five}`
-      card.append(heading,text,visits);$('rt-encounters').append(card)
+    if ((!rotations || !Object.keys(rotations).length) && !history?.current) { $('rt-summary').textContent = 'Préparez un tirage ou une composition pour consulter les rencontres.';return }
+    const planned = api.get() || history?.current || {}
+    const encounterRounds = encounterPlan(planned, api.serpentinRound())
+    const stats = encounters(encounterRounds)
+    const roundCount = Object.keys(encounterRounds).length
+    const prefix = `Plan complet hors serpentin · ${roundCount} manche(s)`
+    $('rt-summary').textContent = `${prefix} · ${stats.totals.at(-1) || 0} répétition(s) au total. Exempts compris, morts exclus.${roundCount ? '' : ' Aucune manche à analyser pour cette sélection.'}`
+    for (const [name, row] of stats.stats) {
+      const repeats = [...row.pairs].filter(([, n])=>n > 1)
+      const card = document.createElement('article');card.className = 'rt-card'
+      const heading = document.createElement('h3');heading.textContent = name
+      const text = document.createElement('p');text.textContent = repeats.length ? repeats.map(([other, n])=>`${other} : ensemble sur ${n} manches → ${n - 1} répétition${n > 2 ? 's' : ''}`).join(' · ') : 'Aucune répétition'
+      const visits = document.createElement('p');visits.textContent = `Tables à 3 : ${row.three} · Tables à 5 : ${row.five}`
+      card.append(heading, text, visits);$('rt-encounters').append(card)
     }
-    for(const name of names.filter(n=>!$('rt-player').value || n===$('rt-player').value)) {
-      const card=document.createElement('article');card.className='rt-card'
-      const heading=document.createElement('h3');heading.textContent=name;card.append(heading)
-      for(const position of itinerary(rotations || {},name,api.exclusions())) {
-        const row=document.createElement('p');row.textContent=`${position.round} : ${position.excluded?'Exclu':position.pending?'À définir':`Table ${position.table} · ${position.seat}`}`;card.append(row)
+    for (const name of names.filter(n=>!$('rt-player').value || n === $('rt-player').value)) {
+      const card = document.createElement('article');card.className = 'rt-card'
+      const heading = document.createElement('h3');heading.textContent = name;card.append(heading)
+      for (const position of itinerary(rotations || {}, name, api.exclusions())) {
+        const row = document.createElement('p');row.textContent = `${position.round} : ${position.excluded ? 'Exclu' : position.pending ? 'À définir' : `Table ${position.table} · ${position.seat}`}`;card.append(row)
       }
       $('rt-itineraries').append(card)
     }
     decorate()
   }
-  async function pdf(all=false,print=false) {
-    const rotations=api.visible()
-    if(!rotations || !Object.keys(rotations).length)throw new Error('Préparez le plan de table avant de créer les fiches.')
-    const names=[...$('rt-player').options].map(o=>o.value).filter(Boolean)
-    const selected=all?'':$('rt-player').value
-    const bytes=await createTrackingSheetsPdf({rotations,names,count:names.length,rounds:Object.keys(rotations).length,exclusions:api.exclusions()}, selected?names.indexOf(selected)+1:0)
-    if(pdfUrl)URL.revokeObjectURL(pdfUrl)
-    const blob=new Blob([bytes],{type:'application/pdf'});pdfUrl=URL.createObjectURL(blob)
-    const filename=selected?'fiche-joueur.pdf':'fiches-joueurs.pdf'
-    $('rt-pdf-download').href=pdfUrl;$('rt-pdf-download').download=filename
-    const desktop=!!window.electronAPI
-    const direct=desktop && ['darwin','linux'].includes(window.electronAPI.platform)
-    $('rt-pdf-frame').hidden=desktop
-    $('rt-pdf-preview').hidden=!desktop
-    if (!desktop) $('rt-pdf-frame').src=pdfUrl
-    const saveDesktop=async(open=false)=>{
+  async function pdf (all = false, print = false) {
+    const rotations = api.visible()
+    if (!rotations || !Object.keys(rotations).length) throw new Error('Préparez le plan de table avant de créer les fiches.')
+    const names = [...$('rt-player').options].map(o=>o.value).filter(Boolean)
+    const selected = all ? '' : $('rt-player').value
+    const bytes = await createTrackingSheetsPdf({ rotations, names, count: names.length, rounds: Object.keys(rotations).length, exclusions: api.exclusions() }, selected ? names.indexOf(selected) + 1 : 0)
+    if (pdfUrl)URL.revokeObjectURL(pdfUrl)
+    const blob = new Blob([bytes], { type: 'application/pdf' });pdfUrl = URL.createObjectURL(blob)
+    const filename = selected ? 'fiche-joueur.pdf' : 'fiches-joueurs.pdf'
+    $('rt-pdf-download').href = pdfUrl;$('rt-pdf-download').download = filename
+    const desktop = !!window.electronAPI
+    const direct = desktop && ['darwin', 'linux'].includes(window.electronAPI.platform)
+    $('rt-pdf-frame').hidden = desktop
+    $('rt-pdf-preview').hidden = !desktop
+    if (!desktop) $('rt-pdf-frame').src = pdfUrl
+    const saveDesktop = async (open = false)=>{
       if (!window.electronAPI?.saveTrackingPDF) throw new Error('Fermez puis relancez Gestion pour activer la nouvelle impression PDF.')
-      await window.electronAPI.saveTrackingPDF(bytes,filename,open)
+      await window.electronAPI.saveTrackingPDF(bytes, filename, open)
     }
-    $('rt-pdf-download').onclick=run(async event=>{if(desktop){event.preventDefault();await saveDesktop(false)}})
-    $('rt-pdf-instructions').textContent=direct
+    $('rt-pdf-download').onclick = run(async event=>{if (desktop){event.preventDefault();await saveDesktop(false)}})
+    $('rt-pdf-instructions').textContent = direct
       ? 'Choisissez l’imprimante et le nombre de copies, puis cliquez sur Imprimer. Les fiches sont envoyées directement à l’imprimante.'
       : desktop ? 'Pour imprimer, cliquez sur « Ouvrir pour imprimer », enregistrez le PDF puis utilisez Imprimer dans l’application PDF du Mac ou du PC.'
-      : 'Pour Canon PRINT, partagez le PDF ou ouvrez le fichier enregistré dans l’application d’impression.'
-    const file=new File([blob],filename,{type:'application/pdf'})
-    $('rt-pdf-share').hidden=!navigator.canShare?.({files:[file]})
-    $('rt-pdf-share').onclick=run(async()=>{try{await navigator.share({files:[file],title:'Fiches de suivi'})}catch(error){if(error.name!=='AbortError')throw error}})
+        : 'Pour Canon PRINT, partagez le PDF ou ouvrez le fichier enregistré dans l’application d’impression.'
+    const file = new File([blob], filename, { type: 'application/pdf' })
+    $('rt-pdf-share').hidden = !navigator.canShare?.({ files: [file] })
+    $('rt-pdf-share').onclick = run(async ()=>{try {await navigator.share({ files: [file], title: 'Fiches de suivi' })} catch (error){if (error.name !== 'AbortError') throw error}})
     $('rt-pdf-dialog').showModal()
-    $('rt-pdf-print').textContent=direct ? 'Imprimer' : desktop ? 'Ouvrir pour imprimer' : 'Imprimer'
-    $('rt-printer-controls').hidden=!direct
-    $('rt-print-status').textContent=''
-    let sending=false
-    async function refreshPrinters() {
-      const select=$('rt-printer'), preferred=select.value || localStorage.getItem('gestion_printer')
-      $('rt-pdf-print').disabled=true
-      $('rt-print-status').textContent='Recherche des imprimantes…'
+    $('rt-pdf-print').textContent = direct ? 'Imprimer' : desktop ? 'Ouvrir pour imprimer' : 'Imprimer'
+    $('rt-printer-controls').hidden = !direct
+    $('rt-print-status').textContent = ''
+    let sending = false
+    async function refreshPrinters () {
+      const select = $('rt-printer'), preferred = select.value || localStorage.getItem('gestion_printer')
+      $('rt-pdf-print').disabled = true
+      $('rt-print-status').textContent = 'Recherche des imprimantes…'
       try {
-        if(!window.electronAPI.getTrackingPrinters) throw new Error('Fermez puis relancez Gestion pour activer l’impression directe.')
-        const printers=await window.electronAPI.getTrackingPrinters()
+        if (!window.electronAPI.getTrackingPrinters) throw new Error('Fermez puis relancez Gestion pour activer l’impression directe.')
+        const printers = await window.electronAPI.getTrackingPrinters()
         select.replaceChildren()
-        for(const printer of printers)select.append(new Option(printer.displayName || printer.name,printer.name))
-        const base=printers.find(p=>p.name===preferred) || printers.find(p=>p.isDefault) || printers[0]
-        const dedicated=base && printers.find(p=>p.name===`Gestion_${base.name}_direct` || p.name===`Gestion_${base.name.replace(/_series$/i,'')}_direct`)
-        const chosen=dedicated || base
-        if(chosen)select.value=chosen.name
-        $('rt-pdf-print').disabled=!chosen
-        $('rt-print-status').textContent=chosen ? 'Prêt à imprimer.' : 'Aucune imprimante configurée. Ajoutez votre imprimante dans les réglages de l’ordinateur, puis actualisez.'
-      } catch(error) {
+        for (const printer of printers)select.append(new Option(printer.displayName || printer.name, printer.name))
+        const base = printers.find(p=>p.name === preferred) || printers.find(p=>p.isDefault) || printers[0]
+        const dedicated = base && printers.find(p=>p.name === `Gestion_${base.name}_direct` || p.name === `Gestion_${base.name.replace(/_series$/i, '')}_direct`)
+        const chosen = dedicated || base
+        if (chosen)select.value = chosen.name
+        $('rt-pdf-print').disabled = !chosen
+        $('rt-print-status').textContent = chosen ? 'Prêt à imprimer.' : 'Aucune imprimante configurée. Ajoutez votre imprimante dans les réglages de l’ordinateur, puis actualisez.'
+      } catch (error) {
         select.replaceChildren()
-        $('rt-print-status').textContent=error.message || 'Impossible de récupérer les imprimantes. Actualisez la liste.'
+        $('rt-print-status').textContent = error.message || 'Impossible de récupérer les imprimantes. Actualisez la liste.'
       }
     }
-    $('rt-printers-refresh').onclick=run(refreshPrinters)
-    $('rt-pdf-print').disabled=false
-    $('rt-pdf-print').onclick=run(async()=>{
-      if(!direct) return desktop ? saveDesktop(true) : $('rt-pdf-frame').contentWindow.print()
-      if(sending)return
-      sending=true;$('rt-pdf-print').disabled=true;$('rt-printers-refresh').disabled=true
-      $('rt-print-status').textContent='Envoi à l’imprimante…'
+    $('rt-printers-refresh').onclick = run(refreshPrinters)
+    $('rt-pdf-print').disabled = false
+    $('rt-pdf-print').onclick = run(async ()=>{
+      if (!direct) return desktop ? saveDesktop(true) : $('rt-pdf-frame').contentWindow.print()
+      if (sending) return
+      sending = true;$('rt-pdf-print').disabled = true;$('rt-printers-refresh').disabled = true
+      $('rt-print-status').textContent = 'Envoi à l’imprimante…'
       try {
-        const printer=$('rt-printer').value, copies=Number($('rt-print-copies').value)
-        if(!printer)throw new Error('Choisissez une imprimante.')
-        if(!Number.isInteger(copies)||copies<1||copies>99)throw new Error('Choisissez de 1 à 99 copies.')
-        const result=await window.electronAPI.printTrackingPDF(bytes,printer,copies)
-        if(!result?.submitted)throw new Error('L’imprimante n’a pas confirmé la réception du document.')
-        localStorage.setItem('gestion_printer',printer)
-        const label=$('rt-printer').selectedOptions[0].textContent
-        $('rt-print-status').textContent=`Ajouté à la file de ${label}${result.job ? ` · ${result.job}` : ''}. La sortie papier peut prendre quelques instants.`
-      } catch(error) {$('rt-print-status').textContent=error.message}
-      finally {sending=false;$('rt-pdf-print').disabled=false;$('rt-printers-refresh').disabled=false}
+        const printer = $('rt-printer').value, copies = Number($('rt-print-copies').value)
+        if (!printer) throw new Error('Choisissez une imprimante.')
+        if (!Number.isInteger(copies) || copies < 1 || copies > 99) throw new Error('Choisissez de 1 à 99 copies.')
+        const result = await window.electronAPI.printTrackingPDF(bytes, printer, copies)
+        if (!result?.submitted) throw new Error('L’imprimante n’a pas confirmé la réception du document.')
+        localStorage.setItem('gestion_printer', printer)
+        const label = $('rt-printer').selectedOptions[0].textContent
+        $('rt-print-status').textContent = `Ajouté à la file de ${label}${result.job ? ` · ${result.job}` : ''}. La sortie papier peut prendre quelques instants.`
+      } catch (error) {$('rt-print-status').textContent = error.message}
+      finally {sending = false;$('rt-pdf-print').disabled = false;$('rt-printers-refresh').disabled = false}
     })
-    if(direct)await refreshPrinters()
+    if (direct) await refreshPrinters()
     if (desktop) {
       // A canvas preview has no embedded PDF toolbar that could invoke the
       // unstable native print panel. PDF.js and its worker are bundled offline.
-      if(previewTask) {await previewTask.destroy();previewTask=null}
-      const pdfjs=await import('./vendor/pdf.mjs')
-      pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.mjs',import.meta.url).href
-      previewTask=pdfjs.getDocument({data:bytes.slice(),useSystemFonts:true,isEvalSupported:false})
-      const preview=await previewTask.promise
-      const page=await preview.getPage(1), canvas=$('rt-pdf-canvas')
-      const viewport=page.getViewport({scale:1.5})
-      canvas.width=viewport.width;canvas.height=viewport.height
-      await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
-      $('rt-pdf-page-count').textContent=`Aperçu de la première page · ${preview.numPages} page(s) dans le PDF.`
-      if(print && !direct)await saveDesktop(true)
-    } else if(print) $('rt-pdf-frame').addEventListener('load',()=>{$('rt-pdf-frame').contentWindow.print()},{once:true})
+      if (previewTask) {await previewTask.destroy();previewTask = null}
+      const pdfjs = await import('./vendor/pdf.mjs')
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href
+      previewTask = pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: true, isEvalSupported: false })
+      const preview = await previewTask.promise
+      const page = await preview.getPage(1), canvas = $('rt-pdf-canvas')
+      const viewport = page.getViewport({ scale: 1.5 })
+      canvas.width = viewport.width;canvas.height = viewport.height
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+      $('rt-pdf-page-count').textContent = `Aperçu de la première page · ${preview.numPages} page(s) dans le PDF.`
+      if (print && !direct) await saveDesktop(true)
+    } else if (print) $('rt-pdf-frame').addEventListener('load', ()=>{$('rt-pdf-frame').contentWindow.print()}, { once: true })
   }
-  $('rt-player').onchange=render
-  $('rt-prev').onclick=()=>{const el=$('rt-player');el.selectedIndex=Math.max(1,el.selectedIndex-1);render()}
-  $('rt-next').onclick=()=>{const el=$('rt-player');el.selectedIndex=Math.min(el.options.length-1,el.selectedIndex+1);render()}
-  $('rt-undo').onclick=run(()=>history?.undo.length && commit(clone(history.undo.at(-1)),'undo'))
-  $('rt-redo').onclick=run(()=>history?.redo.length && commit(clone(history.redo.at(-1)),'redo'))
-  $('rt-reset').onclick=run(()=>history && commit(clone(history.original),'reset'))
-  $('rt-pdf').onclick=run(()=>pdf())
-  $('rt-print-all').onclick=run(()=>pdf(true,true))
-  $('rt-print-one').onclick=run(()=>pdf(false,true))
-  $('rt-pdf-close').onclick=()=>{$('rt-pdf-dialog').close()}
-  document.querySelectorAll('nav button[data-screen="rencontres"],nav button[data-screen="parcours"]').forEach(button=>button.addEventListener('click',run(async()=>{await api.refreshPlan();render()})))
-  initLibrary({button:document.querySelector('[data-screen="arbitrage"]'),panel:$('screen-arbitrage'),notify:api.notify,confirm:api.confirm})
+  $('rt-player').onchange = render
+  $('rt-prev').onclick = ()=>{const el = $('rt-player');el.selectedIndex = Math.max(1, el.selectedIndex - 1);render()}
+  $('rt-next').onclick = ()=>{const el = $('rt-player');el.selectedIndex = Math.min(el.options.length - 1, el.selectedIndex + 1);render()}
+  $('rt-undo').onclick = run(()=>history?.undo.length && commit(clone(history.undo.at(-1)), 'undo'))
+  $('rt-redo').onclick = run(()=>history?.redo.length && commit(clone(history.redo.at(-1)), 'redo'))
+  $('rt-reset').onclick = run(()=>history && commit(clone(history.original), 'reset'))
+  $('rt-pdf').onclick = run(()=>pdf())
+  $('rt-print-all').onclick = run(()=>pdf(true, true))
+  $('rt-print-one').onclick = run(()=>pdf(false, true))
+  $('rt-pdf-close').onclick = ()=>{$('rt-pdf-dialog').close()}
+  document.querySelectorAll('nav button[data-screen="rencontres"],nav button[data-screen="parcours"]').forEach(button=>button.addEventListener('click', run(async ()=>{await api.refreshPlan();render()})))
+  initLibrary({ button: document.querySelector('[data-screen="arbitrage"]'), panel: $('screen-arbitrage'), notify: api.notify, confirm: api.confirm })
   return {
     prepare, render,
-    reset(){history=null;localStorage.removeItem(STORE)},
-    async export(){return {history,library:await readLibrary()}},
-    async restore(data){if(data?.library)await writeLibrary(data.library);history=null;localStorage.removeItem(STORE);if(data?.history?.current && data.history.source && Array.isArray(data.history.undo) && Array.isArray(data.history.redo)){history=clone(data.history);persist()}},
-    async configureNorth(players,tables) {
-      if(!$('rt-north-enabled').checked)return players
-      tables=Object.values(optimizePlan({'Manche 1':tables}))[0]
-      const dialog=$('rt-north-dialog'),fields=$('rt-north-fields');fields.replaceChildren()
-      const active=tables.flatMap(t=>t.joueurs).filter(p=>!isMort(p))
-      for(const table of tables) {
-        if(isMort(table.joueurs[0]))continue
-        const label=document.createElement('label');label.textContent=`Nord · Table ${table.table}`
-        const select=document.createElement('select');select.dataset.table=table.table;select.append(new Option('Au hasard',''))
-        active.forEach(p=>select.append(new Option(p.nom,p.nom)));label.append(select);fields.append(label)
+    reset (){history = null;localStorage.removeItem(STORE)},
+    async export (){return { history, library: await readLibrary() }},
+    async restore (data){if (data?.library) await writeLibrary(data.library);history = null;localStorage.removeItem(STORE);if (data?.history?.current && data.history.source && Array.isArray(data.history.undo) && Array.isArray(data.history.redo)){history = clone(data.history);persist()}},
+    async configureNorth (players, tables) {
+      if (!$('rt-north-enabled').checked) return players
+      tables = Object.values(optimizePlan({ 'Manche 1': tables }))[0]
+      const dialog = $('rt-north-dialog'), fields = $('rt-north-fields');fields.replaceChildren()
+      const active = tables.flatMap(t=>t.joueurs).filter(p=>!isMort(p))
+      for (const table of tables) {
+        if (isMort(table.joueurs[0])) continue
+        const label = document.createElement('label');label.textContent = `Nord · Table ${table.table}`
+        const select = document.createElement('select');select.dataset.table = table.table;select.append(new Option('Au hasard', ''))
+        active.forEach(p=>select.append(new Option(p.nom, p.nom)));label.append(select);fields.append(label)
       }
-      $('rt-north-error').textContent=''
+      $('rt-north-error').textContent = ''
       return new Promise(resolve=>{
-        const finish=()=>{dialog.removeEventListener('close',onClose);resolve(players)}
-        const onClose=()=>finish()
-        dialog.addEventListener('close',onClose)
-        $('rt-north-form').onsubmit=event=>{
+        const finish = ()=>{dialog.removeEventListener('close', onClose);resolve(players)}
+        const onClose = ()=>finish()
+        dialog.addEventListener('close', onClose)
+        $('rt-north-form').onsubmit = event=>{
           event.preventDefault()
           try {
-            const assignments=Object.fromEntries([...fields.querySelectorAll('select')].map(el=>[el.dataset.table,el.value]))
-            const result=constrainNorth(players,clone(tables),assignments)
-            dialog.removeEventListener('close',onClose);dialog.close();resolve(result)
-          }catch(error){$('rt-north-error').textContent=error.message}
+            const assignments = Object.fromEntries([...fields.querySelectorAll('select')].map(el=>[el.dataset.table, el.value]))
+            const result = constrainNorth(players, clone(tables), assignments)
+            dialog.removeEventListener('close', onClose);dialog.close();resolve(result)
+          } catch (error){$('rt-north-error').textContent = error.message}
         }
-        $('rt-north-cancel').onclick=()=>dialog.close()
+        $('rt-north-cancel').onclick = ()=>dialog.close()
         dialog.showModal()
       })
     }

@@ -1,6 +1,6 @@
 {
   "name": "gestion-tournoi-tarot",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Gestion complète des tournois de tarot",
   "type": "module",
   "main": "main.cjs",
@@ -15,7 +15,10 @@
     "test:ui": "electron scripts/check-rotation-ui.cjs",
     "vendor:pdf": "node scripts/sync-pdf-vendor.mjs",
     "build:web": "node scripts/build-pages.mjs",
-    "test:web": "electron scripts/check-pages-ui.cjs"
+    "test:web": "electron scripts/check-pages-ui.cjs",
+    "check": "eslint . --ext .js,.cjs,.mjs",
+    "version:set": "node scripts/set-version.mjs",
+    "test:lucky": "electron scripts/check-lucky-ui.cjs"
   },
   "author": "Gino Mollo",
   "license": "ISC",
@@ -44,8 +47,6 @@
       "display-runtime.cjs",
       "frontend/**/*",
       "!frontend/package*.json",
-      "!frontend/main.cjs",
-      "!frontend/preload.js",
       "!**/*.map"
     ],
     "extraResources": [

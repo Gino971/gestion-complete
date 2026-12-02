@@ -241,73 +241,73 @@ app.whenReady().then(async () => {
   ipcMain.handle('read-data', (event, key) => {
     // Mapping des clés vers des fichiers
     switch (key) {
-      case 'liste-joueurs': return readJson('joueurs_club.json', [])
-      case 'joueurs-tournoi': return readJson('joueurs_tournoi.json', [])
-      case 'scores_tournoi': return readJson('scores_temp.json', [])
-      case 'classement': return readJson('classement_annuel.json', [])
-      case 'recap': return readJson('recap_tournois.json', [])
-      case 'exclus_tournoi': return readJson('exclus_tournoi.json', [])
-      case 'scores_par_table': return readJson('scores_par_table.json', [])
-      case 'redistributions': {
-        try {
-          const candidates = [
-            path.join(DATA_DIR, 'redistributions.json'),
-            path.join(__dirname, 'defaults', 'redistributions.json'),
-            path.join(__dirname, 'build', 'defaults', 'redistributions.json'),
-            path.join(process.resourcesPath || '', 'defaults', 'redistributions.json'),
-            path.join(process.resourcesPath || '', 'app', 'defaults', 'redistributions.json'),
-            path.join(process.resourcesPath || '', 'app.asar.unpacked', 'defaults', 'redistributions.json'),
-            path.join(process.resourcesPath || '', 'app.asar', 'defaults', 'redistributions.json')
-          ]
-          for (const p of candidates) {
-            try {
-              if (p && fs.existsSync(p)) {
-                try {
-                  const raw = fs.readFileSync(p, 'utf8')
-                  const parsed = JSON.parse(raw)
-                  console.info('Loaded redistributions.json from', p)
-                  return parsed
-                } catch (e) {
-                  console.error('Erreur parse redistributions.json at', p, e)
-                }
+    case 'liste-joueurs': return readJson('joueurs_club.json', [])
+    case 'joueurs-tournoi': return readJson('joueurs_tournoi.json', [])
+    case 'scores_tournoi': return readJson('scores_temp.json', [])
+    case 'classement': return readJson('classement_annuel.json', [])
+    case 'recap': return readJson('recap_tournois.json', [])
+    case 'exclus_tournoi': return readJson('exclus_tournoi.json', [])
+    case 'scores_par_table': return readJson('scores_par_table.json', [])
+    case 'redistributions': {
+      try {
+        const candidates = [
+          path.join(DATA_DIR, 'redistributions.json'),
+          path.join(__dirname, 'defaults', 'redistributions.json'),
+          path.join(__dirname, 'build', 'defaults', 'redistributions.json'),
+          path.join(process.resourcesPath || '', 'defaults', 'redistributions.json'),
+          path.join(process.resourcesPath || '', 'app', 'defaults', 'redistributions.json'),
+          path.join(process.resourcesPath || '', 'app.asar.unpacked', 'defaults', 'redistributions.json'),
+          path.join(process.resourcesPath || '', 'app.asar', 'defaults', 'redistributions.json')
+        ]
+        for (const p of candidates) {
+          try {
+            if (p && fs.existsSync(p)) {
+              try {
+                const raw = fs.readFileSync(p, 'utf8')
+                const parsed = JSON.parse(raw)
+                console.info('Loaded redistributions.json from', p)
+                return parsed
+              } catch (e) {
+                console.error('Erreur parse redistributions.json at', p, e)
               }
-            } catch (e) {
-              /* ignore */
             }
+          } catch (e) {
+            /* ignore */
           }
-        } catch (e) {
-          console.error('Erreur lecture defaults redistributions', e)
         }
-        console.warn('redistributions.json not found in any candidate; returning empty {}')
-        return {}
+      } catch (e) {
+        console.error('Erreur lecture defaults redistributions', e)
       }
-      case 'scores_par_table': {
-        // Persisted per-table matrices (new feature)
-        try {
-          const p = path.join(DATA_DIR, 'scores_par_table.json')
-          if (fs.existsSync(p)) {
-            const raw = fs.readFileSync(p, 'utf8')
-            return JSON.parse(raw)
-          }
-        } catch (e) {
-          console.error('Erreur lecture scores_par_table', e)
+      console.warn('redistributions.json not found in any candidate; returning empty {}')
+      return {}
+    }
+    case 'scores_par_table': {
+      // Persisted per-table matrices (new feature)
+      try {
+        const p = path.join(DATA_DIR, 'scores_par_table.json')
+        if (fs.existsSync(p)) {
+          const raw = fs.readFileSync(p, 'utf8')
+          return JSON.parse(raw)
         }
-        return []
+      } catch (e) {
+        console.error('Erreur lecture scores_par_table', e)
       }
-      default: return null
+      return []
+    }
+    default: return null
     }
   })
 
   ipcMain.handle('write-data', (event, { key, data }) => {
     switch (key) {
-      case 'liste-joueurs': return writeJson('joueurs_club.json', data)
-      case 'joueurs-tournoi': return writeJson('joueurs_tournoi.json', data)
-      case 'scores_tournoi': return writeJson('scores_temp.json', data)
-      case 'classement': return writeJson('classement_annuel.json', data)
-      case 'recap': return writeJson('recap_tournois.json', data)
-      case 'exclus_tournoi': return writeJson('exclus_tournoi.json', data)
-      case 'scores_par_table': return writeJson('scores_par_table.json', data)
-      default: return false
+    case 'liste-joueurs': return writeJson('joueurs_club.json', data)
+    case 'joueurs-tournoi': return writeJson('joueurs_tournoi.json', data)
+    case 'scores_tournoi': return writeJson('scores_temp.json', data)
+    case 'classement': return writeJson('classement_annuel.json', data)
+    case 'recap': return writeJson('recap_tournois.json', data)
+    case 'exclus_tournoi': return writeJson('exclus_tournoi.json', data)
+    case 'scores_par_table': return writeJson('scores_par_table.json', data)
+    default: return false
     }
   })
 

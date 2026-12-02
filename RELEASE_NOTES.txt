@@ -1,8 +1,14 @@
-Gestion complète 1.1.4
+Gestion complète 1.1.5 — nettoyage et maintenance
 
-- Dans la vue Joueurs du plan de tables, masque les indications d’interversion et les boutons Annuler l’échange, Rétablir et Tirage initial.
-- Ces commandes restent disponibles dans la vue des tables, où les échanges sont possibles.
-- Conserve la nouvelle icône de tournoi et les corrections précédentes.
+- Le gagnant du tirage chanceux reste affiché après navigation ; un nouveau tirage remplace le résultat précédent.
+- Icône sans bord blanc, avec coins transparents pour le Dock du Mac.
+- Séparation des sauvegardes/restaurations, des placements validés et des boîtes de dialogue.
+- Suppression du code mort, des imports inutilisés et des anciens points d’entrée redondants.
+- Mise en forme harmonisée ; la structure JavaScript a été comparée avant/après formatage.
+- Contrôle automatique des références et variables avant publication.
+- Tests supplémentaires sur les anciennes clés de stockage et les tirages avec morts.
+- Formats de sauvegarde, stockage utilisateur et règles du tournoi conservés.
+- Point de retour : sauvegarde-stable-1.1.4 et installateurs 1.1.4 conservés.
 
-Téléchargements : Mac Intel (mac-x64), Mac Apple Silicon (mac-arm64), Windows 64 bits (win-x64).
-Les données restent sur l’appareil ; utilisez Sauvegarde/Restauration pour les transférer.
+Téléchargements : Mac Intel, Mac Apple Silicon et Windows 64 bits.
+Les données restent sur l’appareil ; utilisez Sauvegarde/Restauration pour les conserver.

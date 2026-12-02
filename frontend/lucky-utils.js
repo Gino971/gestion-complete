@@ -1,7 +1,7 @@
 // lucky-utils.js
 // Pure helpers to compute eligible players for the "Tirage chanceux".
 
-export function normalizeNomLocal(n) {
+export function normalizeNomLocal (n) {
   return (n || '').toString().trim().toLowerCase()
 }
 

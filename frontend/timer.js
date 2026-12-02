@@ -36,17 +36,17 @@ function flashNavButton () {
   } catch (_) {}
 }
 
-function formatTime(ms) {
+function formatTime (ms) {
   if (ms < 0) ms = 0
   const totalSec = Math.ceil(ms / 1000)
   const hh = Math.floor(totalSec / 3600)
   const mm = Math.floor((totalSec % 3600) / 60)
   const ss = totalSec % 60
-  if (hh > 0) return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`
-  return `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`
+  if (hh > 0) return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`
+  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`
 }
 
-function renderDisplay(el) {
+function renderDisplay (el) {
   if (!el) return
   el.textContent = formatTime(remainingMs)
 }
@@ -113,9 +113,9 @@ function playBell () {
 }
 
 // Play the bell `count` times in sequence, spacing by ~totalDur+0.2s
-function playBellRepeat(count = 1) {
+function playBellRepeat (count = 1) {
   try {
-    const interval = 60 
+    const interval = 60
     for (let i = 0; i < count; i++) {
       setTimeout(() => {
         try { playBell() } catch (_e) {}
@@ -124,7 +124,7 @@ function playBellRepeat(count = 1) {
   } catch (e) { /* ignore */ }
 }
 
-function tick(displayEl) {
+function tick (displayEl) {
   if (!endTs) return
   remainingMs = endTs - Date.now()
   renderDisplay(displayEl)
@@ -143,7 +143,7 @@ function tick(displayEl) {
   }
 }
 
-export function startTimer(seconds, displayEl) {
+export function startTimer (seconds, displayEl) {
   if (intervalId) stopTimer()
   remainingMs = Math.max(0, (seconds || 0) * 1000)
   endTs = Date.now() + remainingMs
@@ -151,7 +151,7 @@ export function startTimer(seconds, displayEl) {
   intervalId = setInterval(() => tick(displayEl), 200)
 }
 
-export function stopTimer() {
+export function stopTimer () {
   if (intervalId) {
     clearInterval(intervalId)
     intervalId = null
@@ -160,7 +160,7 @@ export function stopTimer() {
   updateNavButton()
 }
 
-export function resetTimer(displayEl) {
+export function resetTimer (displayEl) {
   stopTimer()
   remainingMs = 0
   renderDisplay(displayEl)
@@ -260,9 +260,8 @@ export function initTimer () {
 }
 
 // Helper: check whether sound is enabled
-function isSoundEnabled() {
+function isSoundEnabled () {
   try { const v = localStorage.getItem('tarot_timer_sound'); return v === null ? true : v === '1' } catch (_e) { return true }
 }
-
 
 export default initTimer

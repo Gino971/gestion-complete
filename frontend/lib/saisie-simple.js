@@ -95,7 +95,7 @@ export function clearNextManche (persistedTables, nextIdx) {
 }
 
 // Utility: ensure stored table entries align with current rotation
-export function mergeRotationWithStoredTables(rotationTables, storedTables) {
+export function mergeRotationWithStoredTables (rotationTables, storedTables) {
   // rotationTables: array of { table, joueurs: [{nom}, ...] }
   // storedTables: array of { table, players, parties, totals }
   const result = []

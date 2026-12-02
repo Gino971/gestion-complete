@@ -145,3 +145,60 @@ export async function askTextInput (message, initialValue = '', options = {}) {
     }
   })
 }
+
+// Choix longs : fenêtre défilante avec fermeture par Échap.
+export async function askChoiceVertical (message, buttons) {
+  return new Promise((resolve) => {
+    try {
+      const overlay = document.createElement('div')
+      overlay.id = 'choice-vertical-overlay'
+      overlay.className = 'choice-vertical-overlay'
+
+      const dialog = document.createElement('div')
+      dialog.className = 'choice-vertical-dialog'
+
+      const header = document.createElement('div')
+      header.className = 'choice-vertical-header'
+      header.textContent = message
+
+      const list = document.createElement('div')
+      list.className = 'choice-vertical-list'
+
+      buttons.forEach((b, i) => {
+        const item = document.createElement('button')
+        item.className = 'choice-vertical-item'
+        item.textContent = b
+        item.addEventListener('click', () => { cleanup(); resolve(i) })
+        list.appendChild(item)
+      })
+
+      const actions = document.createElement('div')
+      actions.className = 'choice-vertical-actions'
+      const cancelBtn = document.createElement('button')
+      cancelBtn.className = 'btn-secondary'
+      cancelBtn.textContent = 'Annuler'
+      cancelBtn.addEventListener('click', () => { cleanup(); resolve(-1) })
+      actions.appendChild(cancelBtn)
+
+      dialog.appendChild(header)
+      dialog.appendChild(list)
+      dialog.appendChild(actions)
+      overlay.appendChild(dialog)
+      document.body.appendChild(overlay)
+
+      function onKey (e) { if (e.key === 'Escape') { cleanup(); resolve(-1) } }
+      document.addEventListener('keydown', onKey)
+
+      function cleanup () {
+        document.removeEventListener('keydown', onKey)
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay)
+      }
+
+      const first = list.querySelector('button')
+      if (first) first.focus()
+    } catch (e) {
+      console.error('askChoiceVertical error', e)
+      resolve(-1)
+    }
+  })
+}

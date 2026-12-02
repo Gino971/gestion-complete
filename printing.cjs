@@ -4,21 +4,21 @@ const path = require('node:path')
 const { promisify } = require('node:util')
 const execFile = promisify(require('node:child_process').execFile)
 
-function pdfBuffer(bytes) {
+function pdfBuffer (bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 5 || bytes.byteLength > 20 * 1024 * 1024) throw new Error('PDF invalide ou trop volumineux.')
   const buffer = Buffer.from(bytes)
   if (buffer.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Le fichier doit être un PDF.')
   return buffer
 }
 
-function jobIdentifier(stdout, printer) {
+function jobIdentifier (stdout, printer) {
   // macOS may localize lp output using system preferences even with LC_ALL=C.
   return String(stdout || '').split(/\s+/).find(token => token.startsWith(printer + '-') && /^\d+$/.test(token.slice(printer.length + 1))) || null
 }
 
 // CUPS accepts the original PDF directly. No print panel, embedded PDF viewer,
 // conversion to images or application-specific paper-size calculation is involved.
-function createDirectPrinter({ listPrinters, run = execFile, platform = process.platform }) {
+function createDirectPrinter ({ listPrinters, run = execFile, platform = process.platform }) {
   return async ({ bytes, printer, copies = 1 }) => {
     if (!['darwin', 'linux'].includes(platform)) throw new Error('Impression directe indisponible sur ce système.')
     const buffer = pdfBuffer(bytes)

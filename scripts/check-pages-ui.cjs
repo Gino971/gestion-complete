@@ -1,30 +1,30 @@
-const {app,BrowserWindow}=require('electron')
+const { app, BrowserWindow } = require('electron')
 require('../display-runtime.cjs').configureDisplay(app)
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os')
-app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'gestion-pages-test-')))
-const root=path.resolve(process.env.GESTION_WEB_ROOT || 'dist-web'),prefix='/gestion-complete/',missing=[]
-const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'}
-const server=http.createServer((request,response)=>{
-  const url=new URL(request.url,'http://localhost')
-  if(!url.pathname.startsWith(prefix)){
-    if(process.env.GESTION_STATIC_FALLBACK==='1'){response.writeHead(200,{'Content-Type':'text/html'});response.end(fs.readFileSync(path.join(root,'index.html')));return}
-    response.writeHead(404,{'Content-Type':'application/json'});response.end('{}');return
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), os = require('node:os')
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'gestion-pages-test-')))
+const root = path.resolve(process.env.GESTION_WEB_ROOT || 'dist-web'), prefix = '/gestion-complete/', missing = []
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' }
+const server = http.createServer((request, response)=>{
+  const url = new URL(request.url, 'http://localhost')
+  if (!url.pathname.startsWith(prefix)){
+    if (process.env.GESTION_STATIC_FALLBACK === '1'){response.writeHead(200, { 'Content-Type': 'text/html' });response.end(fs.readFileSync(path.join(root, 'index.html')));return}
+    response.writeHead(404, { 'Content-Type': 'application/json' });response.end('{}');return
   }
-  const relative=decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html',file=path.resolve(root,relative)
-  if(!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()){missing.push(relative);response.writeHead(404);response.end();return}
-  response.writeHead(200,{'Content-Type':types[path.extname(file)] || 'application/octet-stream'});fs.createReadStream(file).pipe(response)
+  const relative = decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html', file = path.resolve(root, relative)
+  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()){missing.push(relative);response.writeHead(404);response.end();return}
+  response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });fs.createReadStream(file).pipe(response)
 })
-app.whenReady().then(async()=>{
-  const errors=[],downloaded=[]
-  const win=new BrowserWindow({show:false,width:1400,height:1000,webPreferences:{backgroundThrottling:false}})
-  win.webContents.session.on('will-download',(_event,item)=>{downloaded.push(item.getFilename());item.cancel()})
-  win.webContents.on('console-message',event=>{if(event.level==='error' && !event.message.includes('404') && !event.message.includes('Failed to fetch'))errors.push(event.message)})
+app.whenReady().then(async ()=>{
+  const errors = [], downloaded = []
+  const win = new BrowserWindow({ show: false, width: 1400, height: 1000, webPreferences: { backgroundThrottling: false } })
+  win.webContents.session.on('will-download', (_event, item)=>{downloaded.push(item.getFilename());item.cancel()})
+  win.webContents.on('console-message', event=>{if (event.level === 'error' && !event.message.includes('404') && !event.message.includes('Failed to fetch'))errors.push(event.message)})
   try {
-    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
-    const base=`http://127.0.0.1:${server.address().port}${prefix}`
-    await win.loadURL(base);await new Promise(r=>setTimeout(r,1500))
+    await new Promise(resolve=>server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${server.address().port}${prefix}`
+    await win.loadURL(base);await new Promise(r=>setTimeout(r, 1500))
     await win.webContents.executeJavaScript(`(async()=>{
-      const api=await import('./api.js?v=31'),players=Array.from({length:14},(_,i)=>'Test '+(i+1))
+      const api=await import('./api.js'),players=Array.from({length:14},(_,i)=>'Test '+(i+1))
       const transfer=new DataTransfer()
       transfer.items.add(new File([JSON.stringify({joueurs:players,joueursTournoi:players,recap:[],classement:[]})],'fixture.json',{type:'application/json'}))
       const input=document.getElementById('input-backup-file');input.files=transfer.files;input.dispatchEvent(new Event('change'))
@@ -66,11 +66,11 @@ app.whenReady().then(async()=>{
       URL.createObjectURL=createObjectURL
       api.saveTirage(players.map((nom,i)=>({nom,numero:i+1})));localStorage.setItem('tarot_mode','tables56')
     })()`)
-    win.webContents.reload();await new Promise(r=>setTimeout(r,1500))
+    win.webContents.reload();await new Promise(r=>setTimeout(r, 1500))
     await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
       assert(!window.electronAPI,'desktop API leaked into browser')
-      const app=await import('./app.js?v=1.1.4'),api=await import('./api.js?v=31')
+      const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src),api=await import('./api.js')
       assert((await api.loadJoueursTournoi()).length===14,'browser persistence failed')
       await app.updateRotationsDisplay()
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
@@ -94,11 +94,11 @@ app.whenReady().then(async()=>{
       document.getElementById('btn-sauvegarde').click();document.querySelector('#custom-dialog-buttons button').click();await new Promise(r=>setTimeout(r,500))
 
     })()`)
-    if(!downloaded.some(name=>/^liste_joueurs_.*\.json$/.test(name)))throw new Error('Player-only download missing')
-    if(!downloaded.some(name=>/^sauvegarde_tarot_.*\.json$/.test(name)))throw new Error('Browser backup download missing')
-    if(missing.length)throw new Error('Missing published assets: '+missing.join(', '))
-    if(errors.length)throw new Error(errors.join('\n'))
+    if (!downloaded.some(name=>/^liste_joueurs_.*\.json$/.test(name))) throw new Error('Player-only download missing')
+    if (!downloaded.some(name=>/^sauvegarde_tarot_.*\.json$/.test(name))) throw new Error('Browser backup download missing')
+    if (missing.length) throw new Error('Missing published assets: ' + missing.join(', '))
+    if (errors.length) throw new Error(errors.join('\n'))
     console.log('PASS: Pages subdirectory, local browser storage, encounters, PDF, six fascicules, TXT/PDF imports, backup, no desktop-only API.')
     server.close();app.exit(0)
-  }catch(error){console.error(error);console.error(errors);server.close();app.exit(1)}
+  } catch (error){console.error(error);console.error(errors);server.close();app.exit(1)}
 })

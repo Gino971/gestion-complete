@@ -37,6 +37,7 @@ Développement
 Node.js 24 et npm. Depuis la racine du dépôt :
   npm ci --omit=optional
   npm start
+  npm run check
   npm test
   npm run test:ui
   npm run build:web
@@ -50,3 +51,9 @@ Pour les régénérer depuis la dépendance verrouillée : npm run vendor:pdf.
 Le dépôt ne contient pas les données de tournoi ni les listes de joueurs.
 GitHub Actions publie Pages à chaque modification de main et produit les
 installateurs pour les trois plateformes à chaque tag v*.
+
+Maintenance et retour arrière
+----------------------------
+L’organisation des modules et les vérifications sont décrites dans DEVELOPPEMENT.txt.
+La version stable avant nettoyage est conservée sous sauvegarde-stable-1.1.4
+et dans la publication v1.1.4. Les sources et les installateurs restent récupérables.

@@ -51,12 +51,7 @@ export function tirageAuSort (listeTournoi) {
     if (tableIndex >= 0) {
       indicesMorts.push(tableIndex * 4)
     } else {
-      // For numeric tableSize (normal tables) we use legacy rules:
-      // - tableSize === 3 -> defenders = 2
-      // - tableSize >= 4 -> defenders = 3
-      if (tableSize === 3) return (Number(attackerScore) % 2) === 0
-      return (Number(attackerScore) % 3) === 0
-      const def = -attackerScore / 3
+      throw new Error('Le nombre de morts dépasse le nombre de tables.')
     }
   }
 

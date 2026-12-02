@@ -6,7 +6,7 @@
 // helper giving the neutral player order for tables of any size (used for
 // 5-player dealer rotation etc). returns an array of length `nbParties` that
 // cycles through the provided `joueurs` list.
-export function neutralOrderForTable(joueurs, nbParties) {
+export function neutralOrderForTable (joueurs, nbParties) {
   const size = joueurs.length
   const seq = []
   for (let i = 0; i < nbParties; i++) {

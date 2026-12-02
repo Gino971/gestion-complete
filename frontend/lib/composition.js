@@ -99,52 +99,6 @@ export function initComposition (api) {
   }
 
   // Force Morts at North of last tables (idempotent)
-  function enforceMortsAtNorth (fullArr) {
-    if (!Array.isArray(fullArr)) return fullArr
-    const names = fullArr.map(p => (p && p.nom) || p)
-    const mortNames = names.filter(n => String(n || '').toUpperCase().startsWith('MORT'))
-    if (mortNames.length === 0) return fullArr
-    const pool = names.filter(n => !String(n || '').toUpperCase().startsWith('MORT'))
-    const totalPlayers = pool.length + mortNames.length
-    // For Morts mode use only 4-seat tables (nbTables = ceil(total/4))
-    let tableSizes
-    if (mortNames.length > 0) {
-      const nbTables = Math.max(1, Math.ceil(totalPlayers / 4))
-      tableSizes = new Array(nbTables).fill(4)
-      const last = totalPlayers - 4 * (nbTables - 1)
-      tableSizes[nbTables - 1] = last
-    } else {
-      tableSizes = computeTableSizes(totalPlayers)
-    }
-    const nbTables = tableSizes.length
-    const totalSeats = tableSizes.reduce((a, b) => a + b, 0)
-    const tableStarts = []
-    let off = 0
-    for (let i = 0; i < tableSizes.length; i++) { tableStarts.push(off); off += tableSizes[i] }
-    const seats = new Array(totalSeats).fill(null)
-    for (let i = 0; i < mortNames.length; i++) {
-      const tableIdx = Math.max(0, nbTables - mortNames.length + i)
-      const seatIndex = tableStarts[tableIdx]
-      if (typeof seatIndex === 'number' && seatIndex < totalSeats) seats[seatIndex] = mortNames[i]
-    }
-    // Fill remaining seats table by table in N,S,E,O order, skipping North if occupied by Mort.
-    let p = 0
-    for (let t = 0; t < tableSizes.length; t++) {
-      const size = tableSizes[t]
-      const start = tableStarts[t]
-      const positions = []
-      for (let pos = 0; pos < size; pos++) positions.push(pos)
-      if (seats[start]) {
-        const idx0 = positions.indexOf(0)
-        if (idx0 >= 0) positions.splice(idx0, 1)
-      }
-      for (const pos of positions) {
-        const idx = start + pos
-        if (!seats[idx]) seats[idx] = pool[p++] || null
-      }
-    }
-    return seats.map((nom, idx) => ({ nom: nom, numero: idx + 1 }))
-  }
 
   // Place morts at North of last tables (Mort N -> last table north),
   // then fill remaining seats table by table in N,S,E,O order with provided players.
@@ -267,9 +221,9 @@ export function initComposition (api) {
           }
         } catch (_e) {}
       } else if (mortNames.length > 0) {
-          // Place Morts first (Mort N -> last table north), then fill remaining
-          // seats per table in N,S,E,O order from the arranged+remaining list.
-          previewFullTirage = placeMortsAndFill(ordered)
+        // Place Morts first (Mort N -> last table north), then fill remaining
+        // seats per table in N,S,E,O order from the arranged+remaining list.
+        previewFullTirage = placeMortsAndFill(ordered)
       } else {
         let ptr = 0
         for (let i = 0; i < normalizedBaseOrder.length; i++) {
@@ -509,7 +463,7 @@ try {
             const excl = await api.getExclusTournoi().catch(() => null)
             res.exclus = excl
             const scores = await api.getScoresTournoi().catch(() => null)
-            res.scoresSample = Array.isArray(scores) ? (scores.slice(0,5)) : scores
+            res.scoresSample = Array.isArray(scores) ? (scores.slice(0, 5)) : scores
           } catch (_e) { /* ignore */ }
         }
         return res

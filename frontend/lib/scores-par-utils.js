@@ -14,12 +14,12 @@ export function sanitizeTablesData (tablesData) {
     const table = { ...t }
     const playersLen = (table.players || []).length || 0
     const parties = Array.isArray(table.parties)
-    ? table.parties.map(p => ({
+      ? table.parties.map(p => ({
         partie: p.partie,
         scores: Array.isArray(p.scores) ? p.scores.slice() : new Array(playersLen).fill(null),
         locked: !!p.locked
       }))
-    : []
+      : []
 
     // find lastSaved index
     let lastSaved = -1

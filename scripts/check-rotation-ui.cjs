@@ -1,33 +1,33 @@
 // Run with: electron scripts/check-rotation-ui.cjs
-const {app,BrowserWindow,ipcMain}=require('electron')
+const { app, BrowserWindow, ipcMain } = require('electron')
 require('../display-runtime.cjs').configureDisplay(app)
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
-const profile=fs.mkdtempSync(path.join(os.tmpdir(),'gestion-ui-'))
-app.setPath('userData',profile)
-const data=new Map(),errors=[],alerts=[]
-for(const name of ['read-data','write-data','show-alert-dialog','show-confirm-dialog','show-choice-dialog','get-paths','save-backup','save-tracking-pdf','tracking-printers','print-tracking-pdf']) ipcMain.handle(name,(_,arg)=>{
-  if(name==='tracking-printers')return data.get('noPrinters') ? [] : [{name:'Canon_MG3000_series',displayName:'Canon MG3000',isDefault:true}]
-  if(name==='print-tracking-pdf'){if(Buffer.from(arg.bytes).subarray(0,5).toString()!=='%PDF-')throw new Error('Invalid tracking PDF');data.set('trackingPrint',arg);return {submitted:true,job:'Canon_MG3000_series-42'}}
-  if(name==='save-tracking-pdf'){if(Buffer.from(arg.bytes).subarray(0,5).toString()!=='%PDF-')throw new Error('Invalid tracking PDF');data.set('trackingSave',arg);return {canceled:false}}
-  if(name==='save-backup'){data.set('lastBackup',arg.content);return {success:true}}
-  if(name==='read-data')return data.get(arg)||[]
-  if(name==='write-data'){data.set(arg.key,arg.data);return true}
-  if(name==='show-alert-dialog'){alerts.push(String(arg));return true}
-  if(name==='show-confirm-dialog')return true
-  if(name==='show-choice-dialog')return 0
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os')
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gestion-ui-'))
+app.setPath('userData', profile)
+const data = new Map(), errors = [], alerts = []
+for (const name of ['read-data', 'write-data', 'show-alert-dialog', 'show-confirm-dialog', 'show-choice-dialog', 'get-paths', 'save-backup', 'save-tracking-pdf', 'tracking-printers', 'print-tracking-pdf']) ipcMain.handle(name, (_, arg)=>{
+  if (name === 'tracking-printers') return data.get('noPrinters') ? [] : [{ name: 'Canon_MG3000_series', displayName: 'Canon MG3000', isDefault: true }]
+  if (name === 'print-tracking-pdf'){if (Buffer.from(arg.bytes).subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid tracking PDF');data.set('trackingPrint', arg);return { submitted: true, job: 'Canon_MG3000_series-42' }}
+  if (name === 'save-tracking-pdf'){if (Buffer.from(arg.bytes).subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid tracking PDF');data.set('trackingSave', arg);return { canceled: false }}
+  if (name === 'save-backup'){data.set('lastBackup', arg.content);return { success: true }}
+  if (name === 'read-data') return data.get(arg) || []
+  if (name === 'write-data'){data.set(arg.key, arg.data);return true}
+  if (name === 'show-alert-dialog'){alerts.push(String(arg));return true}
+  if (name === 'show-confirm-dialog') return true
+  if (name === 'show-choice-dialog') return 0
   return {}
 })
-app.whenReady().then(async()=>{
-  if(process.platform==='darwin' && app.isHardwareAccelerationEnabled()) {console.error('Hardware acceleration must be disabled on macOS');app.exit(1);return}
+app.whenReady().then(async ()=>{
+  if (process.platform === 'darwin' && app.isHardwareAccelerationEnabled()) {console.error('Hardware acceleration must be disabled on macOS');app.exit(1);return}
 
-  const win=new BrowserWindow({width:1400,height:1000,show:false,webPreferences:{preload:path.resolve('preload.js'),contextIsolation:true,backgroundThrottling:false}})
-  win.webContents.on('console-message',(event)=>{if(event.level==='error' && !event.message.includes('Failed to fetch'))errors.push(event.message)})
+  const win = new BrowserWindow({ width: 1400, height: 1000, show: false, webPreferences: { preload: path.resolve('preload.js'), contextIsolation: true, backgroundThrottling: false } })
+  win.webContents.on('console-message', (event)=>{if (event.level === 'error' && !event.message.includes('Failed to fetch'))errors.push(event.message)})
   try {
     await win.loadFile(path.resolve('frontend/index.html'))
-    await new Promise(resolve=>setTimeout(resolve,1500))
-    const result=await win.webContents.executeJavaScript(`(async()=>{
+    await new Promise(resolve=>setTimeout(resolve, 1500))
+    const result = await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,message)=>{if(!ok)throw new Error(message)}
-      const app=await import('./app.js?v=1.1.4'), api=await import('./api.js'), engine=await import('./rotations.js')
+      const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src), api=await import('./api.js'), engine=await import('./rotations.js')
       const core=await import('./rotation-tools/core.js')
       const names=Array.from({length:14},(_,i)=>'Joueur '+(i+1)),players=names.map((nom,i)=>({nom,numero:i+1}))
       await api.saveJoueursTournoi(names);api.saveTirage(players);localStorage.setItem('tarot_mode','tables56')
@@ -127,41 +127,41 @@ app.whenReady().then(async()=>{
       document.getElementById('rt-pdf-close').click()
       return {before,after,pdf: Array.from(allBytes),pages:importedAll.pages.length}
     })()`)
-    if(data.get('trackingPrint')?.printer!=='Canon_MG3000_series' || data.get('trackingPrint')?.copies!==2)throw new Error('Direct printing did not use chosen printer and copies')
-    if(data.has('trackingSave'))throw new Error('Direct printing must not open a save dialog')
-    fs.writeFileSync('/tmp/gestion-fiches-test.pdf',Buffer.from(result.pdf))
+    if (data.get('trackingPrint')?.printer !== 'Canon_MG3000_series' || data.get('trackingPrint')?.copies !== 2) throw new Error('Direct printing did not use chosen printer and copies')
+    if (data.has('trackingSave')) throw new Error('Direct printing must not open a save dialog')
+    fs.writeFileSync('/tmp/gestion-fiches-test.pdf', Buffer.from(result.pdf))
     await win.webContents.executeJavaScript(`document.getElementById('rt-pdf').click()`)
-    await new Promise(resolve=>setTimeout(resolve,1400))
-    const printScreenshot=await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-direct-print.png',printScreenshot.toPNG())
-    data.set('noPrinters',true)
+    await new Promise(resolve=>setTimeout(resolve, 1400))
+    const printScreenshot = await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-direct-print.png', printScreenshot.toPNG())
+    data.set('noPrinters', true)
     await win.webContents.executeJavaScript(`(async()=>{document.getElementById('rt-printers-refresh').click();await new Promise(r=>setTimeout(r,150));if(!document.getElementById('rt-pdf-print').disabled || !document.getElementById('rt-print-status').textContent.includes('Aucune imprimante'))throw new Error('No-printer state missing')})()`)
-    data.set('noPrinters',false)
+    data.set('noPrinters', false)
     await win.webContents.executeJavaScript(`document.getElementById('rt-pdf-close').click()`)
 
-    await new Promise(resolve=>setTimeout(resolve,300));const screenshot=await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-arbitrage-test.png',screenshot.toPNG())
+    await new Promise(resolve=>setTimeout(resolve, 300));const screenshot = await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-arbitrage-test.png', screenshot.toPNG())
     await win.webContents.reload()
-    await new Promise(resolve=>setTimeout(resolve,1800))
-    const restored=await win.webContents.executeJavaScript(`(async()=>{const app=await import('./app.js?v=1.1.4');const core=await import('./rotation-tools/core.js');return core.signature(app.dernierDictRotations)})()`)
-    if(restored!==result.after)throw new Error('History not restored after reload')
+    await new Promise(resolve=>setTimeout(resolve, 1800))
+    const restored = await win.webContents.executeJavaScript(`(async()=>{const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src);const core=await import('./rotation-tools/core.js');return core.signature(app.dernierDictRotations)})()`)
+    if (restored !== result.after) throw new Error('History not restored after reload')
     // Save and restore through the application's real backup controls.
     await win.webContents.executeJavaScript(`document.getElementById('btn-sauvegarde').click();document.querySelector('#custom-dialog-buttons button').click()`)
-    await new Promise(resolve=>setTimeout(resolve,300))
-    const backup=data.get('lastBackup')
-    if(!backup || !JSON.parse(backup).rotationTools?.history?.current)throw new Error('Rotation history not included in backup')
+    await new Promise(resolve=>setTimeout(resolve, 300))
+    const backup = data.get('lastBackup')
+    if (!backup || !JSON.parse(backup).rotationTools?.history?.current) throw new Error('Rotation history not included in backup')
     await win.webContents.executeJavaScript(`document.querySelector('#custom-dialog-buttons button')?.click()`)
-    const restoreResult=await win.webContents.executeJavaScript(`(async()=>{
+    const restoreResult = await win.webContents.executeJavaScript(`(async()=>{
       const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(backup)}],'backup.json',{type:'application/json'}))
       const input=document.getElementById('input-backup-file');input.files=transfer.files;input.dispatchEvent(new Event('change'))
       await new Promise(r=>setTimeout(r,700))
-      const app=await import('./app.js?v=1.1.4'),core=await import('./rotation-tools/core.js')
+      const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src),core=await import('./rotation-tools/core.js')
       return core.signature(app.dernierDictRotations)
     })()`)
-    if(restoreResult!==result.after)throw new Error('Backup restore changed the edited plan')
+    if (restoreResult !== result.after) throw new Error('Backup restore changed the edited plan')
     // The full eight-player plan must show six repeats at round two,
     // even if only its first round is validated. Serpentin is excluded.
     await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
-      const app=await import('./app.js?v=1.1.4'),api=await import('./api.js'),engine=await import('./rotations.js')
+      const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src),api=await import('./api.js'),engine=await import('./rotations.js')
       const players=Array.from({length:8},(_,i)=>({nom:'Test '+(i+1),numero:i+1}))
       api.saveTirage(players);localStorage.setItem('tarot_mode','normal')
       const plan=engine.calculRotationsRainbow(players,2)
@@ -176,10 +176,10 @@ app.whenReady().then(async()=>{
       localStorage.removeItem('validated_manches_data');document.getElementById('cb-serpentin').checked=false
     })()`)
     // A real constrained draw starts from a separate twelve-player tournament.
-    await new Promise(resolve=>setTimeout(resolve,1000))
-    const twelve=Array.from({length:12},(_,i)=>'Nord test '+(i+1))
+    await new Promise(resolve=>setTimeout(resolve, 1000))
+    const twelve = Array.from({ length: 12 }, (_, i)=>'Nord test ' + (i + 1))
     await win.webContents.executeJavaScript(`(async()=>{
-      const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(JSON.stringify({joueursTournoi:twelve,joueurs:twelve,recap:[],classement:[]}))}],'new-tournament.json',{type:'application/json'}))
+      const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(JSON.stringify({ joueursTournoi: twelve, joueurs: twelve, recap: [], classement: [] }))}],'new-tournament.json',{type:'application/json'}))
       const input=document.getElementById('input-backup-file');input.files=transfer.files;input.dispatchEvent(new Event('change'))
       await new Promise(r=>setTimeout(r,700))
       localStorage.setItem('tarot_mode','normal')
@@ -187,7 +187,7 @@ app.whenReady().then(async()=>{
     // Tracking sheets must not mistake the last generated regular round for serpentin.
     await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
-      const app=await import('./app.js?v=1.1.4'),api=await import('./api.js'),engine=await import('./rotations.js')
+      const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src),api=await import('./api.js'),engine=await import('./rotations.js')
       const players=Array.from({length:12},(_,i)=>({nom:'Nord test '+(i+1),numero:i+1}))
       api.saveTirage(players)
       document.getElementById('nb-parties').value='3';document.getElementById('cb-serpentin').checked=true
@@ -211,7 +211,7 @@ app.whenReady().then(async()=>{
       document.getElementById('rt-pdf-close').click()
       document.getElementById('cb-serpentin').checked=false
     })()`)
-    const northResult=await win.webContents.executeJavaScript(`(async()=>{
+    const northResult = await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
       window.AudioContext=undefined
       document.getElementById('rt-north-enabled').checked=true
@@ -223,16 +223,16 @@ app.whenReady().then(async()=>{
       fields[0].value='Nord test 12';fields[1].value='Nord test 1'
       document.getElementById('rt-north-form').dispatchEvent(new Event('submit',{cancelable:true}))
       await new Promise(r=>setTimeout(r,700))
-      const app=await import('./app.js?v=1.1.4')
+      const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src)
       const first=Object.values(app.dernierDictRotations)[0]
       assert(first[0].joueurs[0].nom==='Nord test 12','first North assignment lost')
       assert(first[1].joueurs[0].nom==='Nord test 1','second North assignment lost')
       return true
     })()`)
-    if(!northResult)throw new Error('Constrained draw failed')
-    if(alerts.length)throw new Error('Unexpected alerts: '+alerts.join(' | '))
-    if(errors.length)throw new Error(errors.join('\n'))
+    if (!northResult) throw new Error('Constrained draw failed')
+    if (alerts.length) throw new Error('Unexpected alerts: ' + alerts.join(' | '))
+    if (errors.length) throw new Error(errors.join('\n'))
     console.log('PASS: startup, exchanges, undo/redo, encounters, itineraries, 6 fascicules, TXT/PDF import, accent search, archives, scored-round locks, round-count changes, reload persistence, backup restore, constrained draw')
     app.exit(0)
-  }catch(error){console.error(error);console.error(errors);app.exit(1)}
+  } catch (error){console.error(error);console.error(errors);app.exit(1)}
 })

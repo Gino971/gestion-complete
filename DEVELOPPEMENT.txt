@@ -1,0 +1,48 @@
+GESTION COMPLÈTE — ORGANISATION ET VÉRIFICATIONS
+
+Point d’entrée
+---------------
+main.cjs et preload.js lancent l’application Electron et ses accès aux fichiers.
+frontend/index.html est commun au navigateur et à l’application.
+frontend/app.js coordonne les écrans et le cycle du tournoi.
+
+Modules
+-------
+frontend/api.js : données Electron / serveur local / stockage du navigateur.
+frontend/coreTournoi.js et rotations.js : règles du tirage et des rotations.
+frontend/lib/saisie-simple.js et scores-par-utils.js : calcul et stockage des scores.
+frontend/lib/classement-utils.js : reconstruction des classements.
+frontend/lib/backups.js : choix, fichiers et fenêtres de sauvegarde/restauration.
+frontend/lib/backup-utils.js : sélection des données à restaurer.
+frontend/lib/validated-rounds.js : placements validés et compatibilité des anciennes clés.
+frontend/lib/dialogs.js : confirmations et saisies communes.
+frontend/lib/composition.js : composition de la première manche.
+frontend/rotation-tools/ : échanges, historique, rencontres, parcours, PDF et arbitrage.
+printing.cjs et display-runtime.cjs : impression directe et stabilité graphique.
+
+Vérifier une modification
+------------------------
+npm run check : références inexistantes, variables inutilisées et cohérence de forme.
+npm test : règles, scores, PDF, sauvegardes et stockage des manches validées.
+npm run test:lucky : tirage chanceux, navigation et remplacement du gagnant.
+npm run test:ui : parcours complet de l’application avec données de test isolées.
+npm run build:web puis npm run test:web : parcours complet du navigateur.
+GESTION_STATIC_FALLBACK=1 npm run test:web : réponse HTML des hébergements statiques.
+Ces vérifications ne doivent pas utiliser les données personnelles de l’application.
+Les bibliothèques PDF et les fichiers générés du dossier vendor sont exclus du lint.
+
+Changer la version
+------------------
+npm run version:set -- 1.1.6
+Cette commande synchronise les paquets, le badge et les ressources web.
+Les tests d’interface retrouvent automatiquement le module réellement chargé.
+GitHub vérifie le code et les tests avant publication et construction.
+
+Retour à la version validée avant nettoyage
+------------------------------------------
+La référence sauvegarde-stable-1.1.4 et la publication v1.1.4 restent sur GitHub.
+Les installateurs 1.1.4 sont conservés dans le dossier local Installateurs.
+Le dossier voisin « Sauvegardes code » contient un ZIP vérifié et les instructions
+« REVENIR A LA VERSION STABLE.txt », avec la référence exacte du Site à restaurer.
+Ne pas remplacer une sauvegarde de données par ce ZIP : il contient le code.
+Les formats JSON et les identifiants de stockage de la version 1.1.4 sont conservés.

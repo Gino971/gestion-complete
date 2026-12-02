@@ -1,11 +1,11 @@
-export function normalizePlacesEntry(entry) {
+export function normalizePlacesEntry (entry) {
   if (!entry) return []
   if (Array.isArray(entry)) return entry
   if (entry.places && Array.isArray(entry.places)) return entry.places
   return []
 }
 
-export function getPlacesFromDefaults(data, isoDate, nbPlayers) {
+export function getPlacesFromDefaults (data, isoDate, nbPlayers) {
   if (!data || typeof isoDate !== 'string') return []
   const [y, m, d] = isoDate.split('-').map(Number)
   const isJeudi = new Date(y, m - 1, d).getDay() === 4
@@ -36,7 +36,7 @@ export function getPlacesFromDefaults(data, isoDate, nbPlayers) {
   return []
 }
 
-export function countActivePlayersFromNames(list) {
+export function countActivePlayersFromNames (list) {
   if (!Array.isArray(list)) return 0
   return list.filter(n => !String(n || '').toUpperCase().startsWith('MORT')).length
 }

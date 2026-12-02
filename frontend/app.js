@@ -1,38 +1,8 @@
+import { initBackups } from './lib/backups.js'
+import { saveValidatedMancheSnapshot, loadValidatedMancheSnapshot, extractMancheNumber, hasValidatedMancheSnapshot, clearAllValidatedMancheSnapshots } from './lib/validated-rounds.js'
 import { trackingPlan } from './lib/tracking-plan.js'
 import { selectRestoreData } from './lib/backup-utils.js'
 import { initRotationTools } from './rotation-tools/ui.js'
-let rotationTools
-let rotationScoresReady
-async function prepareRotationTools() {
-  // Read persisted scores before the first optimization, including on a fresh install.
-  if (!rotationScoresReady) rotationScoresReady = getScoresParTable()
-  await rotationScoresReady
-  if (rotationTools && dernierDictRotations) dernierDictRotations = rotationTools.prepare(dernierDictRotations)
-}
-// app.js
-/*
-  Définitions de domaine (important — lire avant d'éditer le code):
-
-  - Tournoi : l'ensemble global de l'événement (une seule instance de l'application
-    gère un tournoi à la fois). Le tournoi contient un nombre fixe de manches.
-
-  - Manche : une étape temporelle du tournoi. Chaque manche est composée d'un
-    certain nombre de parties. Le nombre de manches est choisi par l'utilisateur
-    avant le tirage/composition. Les manches sont traitées séquentiellement :
-    on ne calcule/affiche la manche N+1 qu'après validation de la manche N,
-    car la composition des manches ultérieures dépend des résultats précédents.
-
-  - Partie : une table/jouer une partie individuelle au sein d'une manche.
-    Une manche contient plusieurs parties (par exemple 4 parties par manche,
-    réglable par l'utilisateur). Chaque partie a ses scores individuels qui
-    s'agrègent pour produire les totaux de la manche.
-
-  Règle importante pour l'implémentation : ne pas confondre "partie" et
-  "manche" — le code s'attend à ce que "manche" soit l'unité séquentielle
-  (N=0..M-1) et que chaque manche contienne plusieurs "parties" (par table).
-  Le rendu de la saisie et la composition doivent afficher uniquement la
-  manche courante (et n'exposer les manches suivantes qu'après validation).
-*/
 import {
   loadListeJoueurs,
   saveListeJoueurs,
@@ -50,28 +20,51 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=31'
+} from './api.js?v=1.1.5'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.5'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.5'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.5'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.5'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.5'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.5'
+import { initComposition } from './lib/composition.js?v=1.1.5'
+import initTimer from './timer.js?v=1.1.5'
 
-import { getPlacesFromDefaults, countActivePlayersFromNames } from './redistrib-helper.js?v=30'
-import { computeEligible } from './lucky-utils.js?v=30'
-import {
-  tirageAuSort,
-  transfertTotauxTable,
-  determinerExcluSuivantGlobal,
-  computeNextExclu,
-  distributeAttackerScore,
-  validateAttackerDivisibility,
-  placeAttackerAtIndex
-} from './coreTournoi.js?v=30'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=30'
-import { generateSerpentinTables } from './serpentin.js?v=30'
-import { applyFeuilleToScoresSoiree, applyValidatedManche, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=30'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=30'
-import * as dialogsApi from './lib/dialogs.js?v=30'
-import { initComposition } from './lib/composition.js?v=30'
+let rotationTools
+let rotationScoresReady
+async function prepareRotationTools () {
+  // Read persisted scores before the first optimization, including on a fresh install.
+  if (!rotationScoresReady) rotationScoresReady = getScoresParTable()
+  await rotationScoresReady
+  if (rotationTools && dernierDictRotations) dernierDictRotations = rotationTools.prepare(dernierDictRotations)
+}
+// app.js
+/*
+  Repères du domaine :
+
+  - Tournoi : l'ensemble global de l'événement (une seule instance de l'application
+    gère un tournoi à la fois). Le tournoi contient un nombre fixe de manches.
+
+  - Manche : une étape temporelle du tournoi. Chaque manche est composée d'un
+    certain nombre de parties. Le nombre de manches est choisi par l'utilisateur
+    avant le tirage/composition. Les manches sont traitées séquentiellement :
+    les placements ordinaires sont planifiés à l’avance. Le serpentin dépend
+    des résultats et est calculé après validation de l’avant-dernière manche.
+
+  - Partie : une donne jouée à une table au sein d’une manche.
+    Une manche contient plusieurs parties (par exemple 4 parties par manche,
+    réglable par l'utilisateur). Chaque partie a ses scores individuels qui
+    s'agrègent pour produire les totaux de la manche.
+
+  Règle importante pour l'implémentation : ne pas confondre "partie" et
+  "manche" — le code s'attend à ce que "manche" soit l'unité séquentielle
+  (N=0..M-1) et que chaque manche contienne plusieurs "parties" (par table).
+  La saisie porte sur la manche courante ; les placements ordinaires
+  restent consultables dans le plan complet.
+*/
 
 // Version badge
-const APP_VERSION = '1.1.4'
+const APP_VERSION = '1.1.5'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -80,68 +73,7 @@ const APP_VERSION = '1.1.4'
   badge.style.cursor = 'default'
 })()
 
-const askConfirm = dialogsApi.askConfirm
-const _showCustomDialog = dialogsApi._showCustomDialog
-const askTextInput = (typeof dialogsApi.askTextInput === 'function')
-  ? dialogsApi.askTextInput
-  : async function fallbackAskTextInput (message, initialValue = '', options = {}) {
-      return new Promise((resolve) => {
-        try {
-          const overlay = document.getElementById('custom-dialog-overlay')
-          const msgEl = document.getElementById('custom-dialog-message')
-          const btnContainer = document.getElementById('custom-dialog-buttons')
-          if (!overlay || !msgEl || !btnContainer) {
-            resolve(null)
-            return
-          }
-
-          const input = document.createElement('input')
-          input.type = options.type || 'text'
-          input.value = initialValue || ''
-          input.placeholder = options.placeholder || ''
-          input.className = 'custom-dialog-input'
-
-          const cancelBtn = document.createElement('button')
-          cancelBtn.textContent = options.cancelLabel || 'Annuler'
-          cancelBtn.className = 'custom-dialog-btn-secondary'
-
-          const confirmBtn = document.createElement('button')
-          confirmBtn.textContent = options.confirmLabel || 'Valider'
-          confirmBtn.className = 'custom-dialog-btn-primary'
-
-          msgEl.textContent = message
-          msgEl.appendChild(input)
-          btnContainer.innerHTML = ''
-          btnContainer.className = 'custom-dialog-buttons'
-          btnContainer.appendChild(cancelBtn)
-          btnContainer.appendChild(confirmBtn)
-
-          overlay.classList.remove('hidden')
-
-          const onKey = (e) => {
-            if (e.key === 'Escape') close(null)
-            if (e.key === 'Enter') close(input.value)
-          }
-
-          const close = (value) => {
-            document.removeEventListener('keydown', onKey)
-            overlay.classList.add('hidden')
-            resolve(value)
-          }
-
-          cancelBtn.addEventListener('click', () => close(null))
-          confirmBtn.addEventListener('click', () => close(input.value))
-          document.addEventListener('keydown', onKey)
-
-          requestAnimationFrame(() => {
-            input.focus()
-            input.select()
-          })
-        } catch (_e) {
-          resolve(null)
-        }
-      })
-    }
+const { askConfirm, _showCustomDialog, askTextInput, askChoiceVertical } = dialogsApi
 
 // Local confirmation (thumb) used by frontend flows. Kept minimal and resilient
 // so it works even when a global `showConfirmation` isn't present.
@@ -171,58 +103,6 @@ try {
   }
 } catch (_e) {}
 
-// --- Helpers : snapshots des manches validées (pour relecture) ---
-function saveValidatedMancheSnapshot (rotationName, tablesData) {
-  try {
-    const all = JSON.parse(localStorage.getItem('validated_manches_data') || '{}')
-    all[rotationName] = JSON.parse(JSON.stringify(tablesData))
-    localStorage.setItem('validated_manches_data', JSON.stringify(all))
-  } catch (_e) { /* ignore */ }
-}
-
-// Charger une snapshot validée pour une rotation (ou null si absent)
-function loadValidatedMancheSnapshot (rotationName) {
-  try {
-    const all = JSON.parse(localStorage.getItem('validated_manches_data') || '{}')
-    if (!all || !Object.prototype.hasOwnProperty.call(all, rotationName)) return null
-    // Return a deep copy so callers may modify without mutating storage
-    return JSON.parse(JSON.stringify(all[rotationName]))
-  } catch (_e) { return null }
-}
-
-function extractMancheNumber (rotationName) {
-  const m = String(rotationName || '').match(/(\d+)/)
-  if (!m) return null
-  const n = Number(m[1])
-  return Number.isNaN(n) ? null : n
-}
-
-function hasValidatedMancheSnapshot (rotationName, mancheIndex = null) {
-  try {
-    if (loadValidatedMancheSnapshot(rotationName)) return true
-
-    const all = JSON.parse(localStorage.getItem('validated_manches_data') || '{}')
-    if (!all || typeof all !== 'object') return false
-
-    const targetNumFromName = extractMancheNumber(rotationName)
-    const targetNum = targetNumFromName || ((typeof mancheIndex === 'number' && mancheIndex >= 0) ? (mancheIndex + 1) : null)
-    if (!targetNum) return false
-
-    return Object.entries(all).some(([key, value]) => {
-      if (!value) return false
-      const num = extractMancheNumber(key)
-      return num === targetNum
-    })
-  } catch (_e) {
-    return false
-  }
-}
-
-// Supprime toutes les snapshots validées (utilisé par certaines actions de reset)
-function clearAllValidatedMancheSnapshots () {
-  try { localStorage.removeItem('validated_manches_data') } catch (_e) { /* ignore */ }
-}
-
 // Reset complet des scores et état associé pour le mode composition.
 // Le reset doit intervenir avant le choix du mode, comme pour le tirage au sort,
 // afin de vider l'ancien état sans écraser le nouveau choix de l'utilisateur.
@@ -237,7 +117,6 @@ async function resetScoresForComposition () {
     try { localStorage.removeItem('scores_par_table') } catch (_e) {}
     // Aligner avec le tirage au sort: repartir d'un tirage vide
     try { localStorage.removeItem('tarot_tirage') } catch (_e) {}
-    try { if (typeof setDernierFullTirage === 'function') setDernierFullTirage(null) } catch (_e) {}
     try { localStorage.removeItem('tarot_full_tirage') } catch (_e) {}
     try { if (typeof saveTirage === 'function') await saveTirage([]) } catch (_e) {}
     // Nettoyer l'état des rotations anciennes pour éviter qu'une compo précédente pollue le plan
@@ -301,108 +180,7 @@ async function purgeMortsBeforeRecomposition () {
   }
 }
 
-// Helper Choix multiples
-async function askChoice (message, buttons) {
-  if (window.electronAPI && window.electronAPI.choice) {
-    return await window.electronAPI.choice(message, buttons)
-  }
-  const dialogBtns = buttons.map((b, i) => ({
-    label: b,
-    cls: i === buttons.length - 1 ? 'custom-dialog-btn-secondary' : 'custom-dialog-btn-primary'
-  }))
-  return _showCustomDialog(message, dialogBtns)
-}
-
-// Choix vertical scrollable (utilisé pour sélection longue)
-async function askChoiceVertical (message, buttons) {
-  return new Promise((resolve) => {
-    try {
-      const overlay = document.createElement('div')
-      overlay.id = 'choice-vertical-overlay'
-      overlay.className = 'choice-vertical-overlay'
-
-      const dialog = document.createElement('div')
-      dialog.className = 'choice-vertical-dialog'
-
-      const header = document.createElement('div')
-      header.className = 'choice-vertical-header'
-      header.textContent = message
-
-      const list = document.createElement('div')
-      list.className = 'choice-vertical-list'
-
-      buttons.forEach((b, i) => {
-        const item = document.createElement('button')
-        item.className = 'choice-vertical-item'
-        item.textContent = b
-        item.addEventListener('click', () => { cleanup(); resolve(i) })
-        list.appendChild(item)
-      })
-
-      const actions = document.createElement('div')
-      actions.className = 'choice-vertical-actions'
-      const cancelBtn = document.createElement('button')
-      cancelBtn.className = 'btn-secondary'
-      cancelBtn.textContent = 'Annuler'
-      cancelBtn.addEventListener('click', () => { cleanup(); resolve(-1) })
-      actions.appendChild(cancelBtn)
-
-      dialog.appendChild(header)
-      dialog.appendChild(list)
-      dialog.appendChild(actions)
-      overlay.appendChild(dialog)
-      document.body.appendChild(overlay)
-
-      function onKey (e) { if (e.key === 'Escape') { cleanup(); resolve(-1) } }
-      document.addEventListener('keydown', onKey)
-
-      function cleanup () {
-        document.removeEventListener('keydown', onKey)
-        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay)
-      }
-
-      const first = list.querySelector('button')
-      if (first) first.focus()
-    } catch (e) {
-      console.error('askChoiceVertical error', e)
-      resolve(-1)
-    }
-  })
-}
-
-// Variant: uses existing custom-dialog overlay but forces vertical buttons
-async function askChoiceButtonsVertical (message, buttons) {
-  if (window.electronAPI && window.electronAPI.choice) {
-    return await window.electronAPI.choice(message, buttons)
-  }
-  return new Promise((resolve) => {
-    const overlay = document.getElementById('custom-dialog-overlay')
-    const msgEl = document.getElementById('custom-dialog-message')
-    const btnContainer = document.getElementById('custom-dialog-buttons')
-    if (!overlay || !msgEl || !btnContainer) { resolve(0); return }
-    msgEl.textContent = message
-    btnContainer.innerHTML = ''
-    btnContainer.className = 'custom-dialog-buttons vertical'
-
-    buttons.forEach((b, i) => {
-      const btn = document.createElement('button')
-      btn.textContent = b
-      btn.className = i === buttons.length - 1 ? 'custom-dialog-btn-secondary' : 'custom-dialog-btn-primary'
-      btn.addEventListener('click', () => { close(i) })
-      btnContainer.appendChild(btn)
-    })
-
-    overlay.classList.remove('hidden')
-    const first = btnContainer.querySelector('button')
-    if (first) first.focus()
-
-    function onKey (e) { if (e.key === 'Escape') close(buttons.length - 1) }
-    document.addEventListener('keydown', onKey)
-    function close (idx) { document.removeEventListener('keydown', onKey); overlay.classList.add('hidden'); resolve(idx) }
-  })
-}
-
-// Small ephemeral validation bubble near an input
+// Diviseur appliqué à la saisie selon les places actives.
 function getRequiredDivisor (playersOrSize) {
   try {
     if (Array.isArray(playersOrSize)) {
@@ -424,48 +202,50 @@ function getRequiredDivisor (playersOrSize) {
   return 3
 }
 
-    // Lucky draw handler (attached to btn-lucky-draw)
-    async function handleLuckyDrawClick (ev) {
-      let lockToken = null
-      // expose dateIso and btn to the outer finally block so we can always
-      // release the lock and re-enable the button even if the try-block
-      // returns early or throws. Declared here (not inside try) on purpose.
-      let dateIso = undefined
-      let btn = null
+// Lucky draw handler (attached to btn-lucky-draw)
+async function handleLuckyDrawClick (ev) {
+  let lockToken = null
+  // expose dateIso and btn to the outer finally block so we can always
+  // release the lock and re-enable the button even if the try-block
+  // returns early or throws. Declared here (not inside try) on purpose.
+  let dateIso = undefined
+  let btn = null
+  try {
+    btn = (ev && ev.target) ? ev.target.closest('#btn-lucky-draw') : document.getElementById('btn-lucky-draw')
+    dateIso = (inputDateTournoi && inputDateTournoi.value) ? inputDateTournoi.value : getTodayIso()
+    // Acquire lock immediately to prevent concurrent runs
+    lockToken = acquireLuckyLock(dateIso)
+    if (!lockToken) return
+    try { if (btn) btn.disabled = true } catch (_e) {}
+    const scores = await getScoresTournoi()
+    if (!scores.length) {
+      // Visual feedback so user knows the handler ran but there's no data to act on
       try {
-        btn = (ev && ev.target) ? ev.target.closest('#btn-lucky-draw') : document.getElementById('btn-lucky-draw')
-        dateIso = (inputDateTournoi && inputDateTournoi.value) ? inputDateTournoi.value : getTodayIso()
-        // Acquire lock immediately to prevent concurrent runs
-        lockToken = acquireLuckyLock(dateIso)
-        if (!lockToken) return
-        try { if (btn) btn.disabled = true } catch (_e) {}
-        const scores = await getScoresTournoi()
-        if (!scores.length) {
-          // Visual feedback so user knows the handler ran but there's no data to act on
-          try {
-            btn.classList.add('lucky-no-data')
-            const note = document.getElementById('manual-entry-note')
-            if (note) {
-              note.textContent = 'Aucun joueur actif pour cette date — composez la liste ou changez la date.'
-              note.classList.remove('hidden')
-              setTimeout(() => { try { note.classList.add('hidden'); note.textContent = '' } catch (_e) {} }, 2000)
-            }
-            setTimeout(() => { try { btn.classList.remove('lucky-no-data') } catch (_e) {} }, 900)
-          } catch (_e) {}
-          return
+        btn.classList.add('lucky-no-data')
+        const note = document.getElementById('manual-entry-note')
+        if (note) {
+          note.textContent = 'Aucun joueur actif pour cette date — composez la liste ou changez la date.'
+          note.classList.remove('hidden')
+          setTimeout(() => { try { note.classList.add('hidden'); note.textContent = '' } catch (_e) {} }, 2000)
         }
-        if (!rewardedPlayersByDate[dateIso]) rewardedPlayersByDate[dateIso] = new Set()
-        const rewarded = rewardedPlayersByDate[dateIso]
-        // Ensure any previous lucky label is removed so the UI shows a fresh draw
-        try {
-          const tbody = document.getElementById('tbody-soiree') || tbodySoiree
-          if (tbody && tbody.querySelectorAll) {
-            Array.from(tbody.querySelectorAll('.col-gain .gain-lucky')).forEach(el => el.remove())
-          }
-        } catch (_e) {}
+        setTimeout(() => { try { btn.classList.remove('lucky-no-data') } catch (_e) {} }, 900)
+      } catch (_e) {}
+      return
+    }
+    // Only an explicit new draw replaces the previous winner. Rendering must not clear it.
+    clearLuckyForDate(dateIso)
+    if (!rewardedPlayersByDate[dateIso]) rewardedPlayersByDate[dateIso] = new Set()
+    const rewarded = rewardedPlayersByDate[dateIso]
+    // Ensure any previous lucky label is removed so the UI shows a fresh draw
+    try {
+      const tbody = document.getElementById('tbody-soiree') || tbodySoiree
+      if (tbody && tbody.querySelectorAll) {
+        Array.from(tbody.querySelectorAll('.col-gain .gain-lucky')).forEach(el => el.remove())
+      }
+    } catch (_e) {}
 
-        let placesForDate = []
-        try { placesForDate = await computeRedistribPlacesFor(dateIso, scores.length) } catch (e) { placesForDate = [] }
+    let placesForDate = []
+    try { placesForDate = await computeRedistribPlacesFor(dateIso, scores.length) } catch (e) { placesForDate = [] }
 
     const sortedByTotal = [...scores].sort((a, b) => {
       const aVals = a.slice(1).map(Number); const aTotal = aVals.length ? aVals[aVals.length - 1] : 0
@@ -516,7 +296,6 @@ function getRequiredDivisor (playersOrSize) {
       }
     }
 
-
     // Refresh tbody rows (use up-to-date DOM) and build name -> row map using both display text and dataset.nom
     const tbodyRows = Array.from((document.getElementById('tbody-soiree') || tbodySoiree).querySelectorAll('tr'))
     const nameToRow = new Map()
@@ -547,8 +326,6 @@ function getRequiredDivisor (playersOrSize) {
       }
     })
 
-    const unmapped = eligible.filter(n => !nameToRow.get(normalizeNom(n)))
-
     const eligibleFiltered = eligible.filter(n => !displayedGainSet.has(normalizeNom(n)))
     const eligibleRows = eligibleFiltered.map(n => nameToRow.get(normalizeNom(n))).filter(Boolean)
 
@@ -561,9 +338,9 @@ function getRequiredDivisor (playersOrSize) {
       try {
         rewarded.add(winnerName)
         luckyWinnerByDate[dateIso] = winnerName
-        justFinishedTournamentDate = dateIso
+
         await renderFeuilleSoiree()
-        justFinishedTournamentDate = null
+
       } catch (ee) {
         console.error('Fallback lucky draw render failed', ee)
       }
@@ -693,12 +470,11 @@ function getRequiredDivisor (playersOrSize) {
     rewarded.add(winnerName)
     luckyWinnerByDate[dateIso] = winnerName
 
-    justFinishedTournamentDate = dateIso
     await renderFeuilleSoiree()
-    justFinishedTournamentDate = null
+
   } catch (e) {
     console.error('Lucky draw failed', e)
-    } finally {
+  } finally {
     try {
       // release in-progress lock for the original dateIso (only if we own it)
       try { if (typeof dateIso !== 'undefined') { releaseLuckyLock(dateIso, lockToken) } } catch (_e) {}
@@ -735,33 +511,6 @@ document.querySelectorAll('nav button').forEach((btn) => {
     if (target === 'soiree') {
       try {
         const btnLD = document.getElementById('btn-lucky-draw')
-        const tbodyCount = (typeof tbodySoiree !== 'undefined' && tbodySoiree && tbodySoiree.querySelectorAll) ? tbodySoiree.querySelectorAll('tr').length : 0
-
-        // Check what's on top of the button (could be an invisible overlay)
-        try {
-          if (btnLD && typeof btnLD.getBoundingClientRect === 'function') {
-            const r = btnLD.getBoundingClientRect()
-            const midX = Math.round(r.left + r.width / 2)
-            const midY = Math.round(r.top + r.height / 2)
-            const topEl = document.elementFromPoint(midX, midY)
-            const topId = topEl ? (topEl.id || topEl.className || topEl.tagName) : 'NONE'
-          }
-        } catch (_e) { /* ignore elementFromPoint errors */ }
-
-        // Attach a one-time capture listener directly on the button to detect clicks that
-        // might be stopped in bubble phase elsewhere. It will auto-remove after first run
-        try {
-          if (btnLD && !btnLD.__debugCaptureAttached) {
-            const cap = (ev) => {
-              btnLD.removeEventListener('click', cap, true)
-              btnLD.__debugCaptureAttached = false
-            }
-            btnLD.addEventListener('click', cap, true)
-            btnLD.__debugCaptureAttached = true
-            // remove after 8s as safety
-            setTimeout(() => { try { if (btnLD && btnLD.__debugCaptureAttached) { btnLD.removeEventListener('click', cap, true); btnLD.__debugCaptureAttached = false } } catch (_e) {} }, 8000)
-          }
-        } catch (_e) {}
 
         // Ensure a direct click handler is attached to the real button element as a
         // fallback (some flows seem to prevent delegated document clicks). This is
@@ -808,15 +557,6 @@ document.querySelectorAll('nav button').forEach((btn) => {
 })
 
 // Helper: detect if a tirage (full tirage) has been run. It checks localStorage first, then falls back to loadTirage().
-async function tirageHasRun () {
-  try {
-    if (localStorage.getItem('tarot_full_tirage')) return true
-    const t = await loadTirage()
-    return Array.isArray(t) && t.length > 0
-  } catch (e) {
-    return false
-  }
-}
 
 // --- Redistrib banner helpers (only banner; calculations/columns remain removed) ---
 let _redistribDefaultsCache = null
@@ -921,13 +661,6 @@ function showSmallRedistribBanner (places, nbJoueurs, isoDate) {
   }
 }
 
-function hideSmallRedistribBanner () {
-  try {
-    const el = document.getElementById('feuille-redistrib-banner-joueurs')
-    if (el) el.remove()
-  } catch (e) { /* ignore */ }
-}
-
 // Redistributions UI removed — banner functionality deleted (keep JSON only).
 
 // Lock/Unlock UI when in manual mode (<12 players)
@@ -1010,7 +743,6 @@ if (_btnAjouterJoueurClub) {
     await handleAjoutJoueur()
   })
 } const btnTirage = document.getElementById('btn-tirage')
-const inputBackupFile = document.getElementById('input-backup-file') // DÉPLACÉ ICI (Global)
 
 // Plan de table / rotations
 const nbPartiesInput = document.getElementById('nb-parties')
@@ -1210,149 +942,13 @@ if (btnQuitter) {
   })
 }
 
-// Boutons Navbar ajoutés
-const btnSauvegardeNav = document.getElementById('btn-sauvegarde')
-const btnRestaurationNav = document.getElementById('btn-restauration')
-
-/* --- LOGIQUE MODAL SAUVEGARDE & RESTAURATION --- */
-const modalBackup = document.getElementById('modal-backup')
-const listBackupsContainer = document.getElementById('list-backups-container')
-const btnCloseModalBackup = document.getElementById('btn-close-modal-backup')
-let restoreScope = 'general'
-
-async function chooseBackupScope (restoring = false) {
-  const choice = await _showCustomDialog(restoring
-    ? 'Que souhaitez-vous restaurer ?\n\nLa liste des joueurs seule remplace uniquement la liste générale. Les scores et le tournoi en cours sont conservés.'
-    : 'Que souhaitez-vous sauvegarder ?\n\nLa sauvegarde générale comprend les joueurs, les résultats, le tournoi et ses réglages.', [
-    { label: restoring ? 'Restauration générale' : 'Sauvegarde générale', cls: 'custom-dialog-btn-primary' },
-    { label: 'Liste des joueurs', cls: 'custom-dialog-btn-primary' },
-    { label: 'Annuler', cls: 'custom-dialog-btn-secondary' }
-  ])
-  return choice === 0 ? 'general' : choice === 1 ? 'players' : null
-}
-
-function restoreWarning () {
-  return restoreScope === 'players'
-    ? 'Cela remplacera uniquement la liste générale des joueurs. Les scores et le tournoi en cours seront conservés.'
-    : 'Cela REMPLACERA les données actuelles de la sauvegarde générale.'
-}
-
-async function openRestoreModal () {
-  let backups = []
-
-  // Récupérer la liste des sauvegardes (Electron ou API web)
-  if (window.electronAPI && window.electronAPI.listBackups) {
-    backups = await window.electronAPI.listBackups() || []
-  } else {
-    try {
-      const res = await fetch('/api/backups')
-      backups = await res.json() || []
-    } catch (_e) { backups = [] }
-  }
-
-  if (backups && backups.length > 0) {
-    listBackupsContainer.innerHTML = ''
-    backups.forEach(backup => {
-      const li = document.createElement('li')
-      const dateStr = new Date(backup.date).toLocaleString('fr-FR')
-      const escapedName = backup.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      li.innerHTML = `
-          <div class="backup-info" style="flex:1; cursor:pointer;">
-            <span class="backup-name">${escapedName}</span>
-            <br>
-            <span class="backup-date" style="font-size:0.8em; color:#aaa;">${dateStr}</span>
-          </div>
-          <button class="btn-trash btn-delete-backup" title="Supprimer cette sauvegarde" style="margin-left:10px;">🗑︎</button>
-        `
-
-      // Clic sur text => Restore
-      li.querySelector('.backup-info').onclick = () => performRestoreFromFile(backup.name)
-
-      // Clic sur la corbeille => Supprimer
-      li.querySelector('.btn-delete-backup').onclick = async (e) => {
-        e.stopPropagation()
-        if (await askConfirm(`Supprimer définitivement la sauvegarde "${backup.name}" ?`)) {
-          let res
-          if (window.electronAPI && window.electronAPI.deleteBackup) {
-            res = await window.electronAPI.deleteBackup(backup.name)
-          } else {
-            try {
-              const r = await fetch(`/api/backups/${encodeURIComponent(backup.name)}`, { method: 'DELETE' })
-              res = await r.json()
-            } catch (_e) { res = { success: false, error: 'Erreur réseau' } }
-          }
-          if (res.success) {
-            openRestoreModal() // Refresh list
-          } else {
-            showAlert('Erreur suppression: ' + (res.error || 'inconnue'))
-          }
-        }
-      }
-
-      listBackupsContainer.appendChild(li)
-    })
-    modalBackup.classList.remove('hidden')
-    return
-  }
-
-  // Fallback: file input
-  inputBackupFile.value = ''
-  inputBackupFile.click()
-}
-
-async function performRestoreFromFile (filename) {
-  if (!await askConfirm(`Restaurer la sauvegarde "${filename}" ?\n\n${restoreWarning()}`)) return
-
-  try {
-    let json
-    if (window.electronAPI && window.electronAPI.readBackup) {
-      json = await window.electronAPI.readBackup(filename)
-    } else {
-      const res = await fetch(`/api/backups/${encodeURIComponent(filename)}`)
-      json = await res.json()
-    }
-    await applyRestore(json, restoreScope)
-    modalBackup.classList.add('hidden')
-  } catch (e) {
-    console.error(e)
-    showAlert('Erreur restauration: ' + e.message)
-  }
-}
-
-document.getElementById('btn-import-backup-file')?.addEventListener('click', () => {
-  modalBackup.classList.add('hidden')
-  inputBackupFile.value = ''
-  inputBackupFile.click()
-})
-
-if (btnCloseModalBackup) {
-  btnCloseModalBackup.addEventListener('click', () => {
-    modalBackup.classList.add('hidden')
-  })
-}
-
-if (btnSauvegardeNav) {
-  btnSauvegardeNav.addEventListener('click', async () => {
-    const scope = await chooseBackupScope()
-    if (scope) await exportBackupJSON(scope)
-  })
-}
-
-if (btnRestaurationNav) {
-  btnRestaurationNav.addEventListener('click', async () => {
-    const scope = await chooseBackupScope(true)
-    if (!scope) return
-    restoreScope = scope
-    openRestoreModal()
-  })
-}
+const { exportBackupJSON } = initBackups({ collectBackupData, applyRestore, showAlert, askConfirm, _showCustomDialog })
 
 const planHeadingEl = document.getElementById('plan-heading')
 
 // Minuteur
-import initTimer from './timer.js?v=28'
-try { initTimer() } catch (_e) { /* ignore if timer DOM not ready */ }
 
+try { initTimer() } catch (_e) { /* ignore if timer DOM not ready */ }
 
 // Feuille de table
 const selectRotation = document.getElementById('select-rotation')
@@ -1383,16 +979,12 @@ if (selectRotation) selectRotation.addEventListener('change', async () => {
     return
   }
 
-  const nomRot = selectRotation.value
-  const tables = dernierDictRotations[nomRot] || []
-
   // Mettre à jour l'affichage de l'exclu à côté du sélecteur de manche
   try { await updateSelectRotationExcluDisplay() } catch (_e) { /* ignore */ }
 
   // Only Saisie mode supported — render the tables
   try { await renderSaisie() } catch (e) { console.warn('renderSaisie init failed', e) }
 })
-
 
 // Ensure the global "Valider manche" checkmark is visible in the Feuille header
 try {
@@ -1404,28 +996,28 @@ try {
     headerBtn.textContent = '\u2714'
     headerBtn.title = 'Valider manche (synchroniser toutes les tables)'
     headerBtn.onclick = performGlobalValidateManche
-      // Prefer to insert the button before the exclu label if present
-      const selectRot = feuilleActions.querySelector('#select-rotation')
-      const excluSpan = document.getElementById('select-rotation-exclu')
-      if (selectRot && selectRot.parentElement === feuilleActions) {
-        // insert headerBtn right after the select
-        feuilleActions.insertBefore(headerBtn, selectRot.nextSibling)
-      } else if (selectRot && selectRot.nextSibling) {
-        // fallback: insert right after the select
-        feuilleActions.insertBefore(headerBtn, selectRot.nextSibling)
-      } else {
-        feuilleActions.insertBefore(headerBtn, feuilleActions.firstChild)
-      }
+    // Prefer to insert the button before the exclu label if present
+    const selectRot = feuilleActions.querySelector('#select-rotation')
 
-      // If the exclu span exists elsewhere, move it to immediately after the button
-      try {
-        const existingExclu = document.getElementById('select-rotation-exclu')
-        if (existingExclu && existingExclu.parentElement === feuilleActions) {
-          feuilleActions.insertBefore(existingExclu, headerBtn.nextSibling)
-        }
-      } catch (_e) { /* ignore */ }
+    if (selectRot && selectRot.parentElement === feuilleActions) {
+      // insert headerBtn right after the select
+      feuilleActions.insertBefore(headerBtn, selectRot.nextSibling)
+    } else if (selectRot && selectRot.nextSibling) {
+      // fallback: insert right after the select
+      feuilleActions.insertBefore(headerBtn, selectRot.nextSibling)
+    } else {
+      feuilleActions.insertBefore(headerBtn, feuilleActions.firstChild)
     }
-  } catch (_e) { /* ignore */ }
+
+    // If the exclu span exists elsewhere, move it to immediately after the button
+    try {
+      const existingExclu = document.getElementById('select-rotation-exclu')
+      if (existingExclu && existingExclu.parentElement === feuilleActions) {
+        feuilleActions.insertBefore(existingExclu, headerBtn.nextSibling)
+      }
+    } catch (_e) { /* ignore */ }
+  }
+} catch (_e) { /* ignore */ }
 
 // Feuille de soirée
 const theadSoiree = document.getElementById('thead-soiree')
@@ -1435,7 +1027,7 @@ const btnEffacerSoiree = document.getElementById('btn-effacer-soiree')
 const cbManualEntry = document.getElementById('cb-manual-entry') || null
 
 // helper returns whether manual mode is currently active (checkbox only)
-function isManualModeActive() {
+function isManualModeActive () {
   try {
     return !!(cbManualEntry && cbManualEntry.checked)
   } catch (_e) {
@@ -1444,7 +1036,7 @@ function isManualModeActive() {
 }
 
 // centralised unlock logic used after tirage/init
-function maybeUnlockUIForNormalFlow() {
+function maybeUnlockUIForNormalFlow () {
   try {
     if (!isManualModeActive()) {
       unlockManualModeUI()
@@ -1480,16 +1072,12 @@ const tbodyRecap = document.querySelector('#table-recap tbody')
 // Fin de tournoi
 const inputDateTournoi = document.getElementById('date-tournoi')
 const btnFinTournoi = document.getElementById('btn-fin-tournoi')
-// Correction : définition de inputBackupFile déplacée plus haut si nécessaire,
-// mais ici on s'assure qu'il n'est pas redéfini avec const s'il l'est déjà
-// const inputBackupFile = document.getElementById("input-backup-file"); // DEJA FAIT DANS LES SELECTEURS DOM (L105 env)
 
 // ------------------ État en mémoire ------------------
 // Temporary runtime toggles (useful during development / testing)
 // NOTE: __saisieSkipAdvanceCheck may be set by tests when they need to bypass
 // the 'previous rotation complete' gate.  It should **not** default to true in
 // normal usage, otherwise all manches become accessible immediately.
-
 
 let listeGenerale = []
 let listeTournoi = []
@@ -1611,7 +1199,7 @@ async function renamePlayerEverywhere (oldName, newName) {
 export let dernierDictRotations = null
 
 // utility for tests: allow resetting rotation data
-export function setDernierDictRotations(val) { dernierDictRotations = val; }
+export function setDernierDictRotations (val) { dernierDictRotations = val; }
 
 // Toggle to allow editing of a validated manche snapshot (disabled by default)
 // Enable editing of validated manches by default (no banner/button shown)
@@ -1629,7 +1217,6 @@ let _scoresParTableGeneration = 0
 function invalidateScoresParTable () { _scoresParTableGeneration++ }
 // Redistribution feature removed — no runtime state kept
 // Date of the tournament that was just finished via 'Fin de tournoi' — used to force display of gains immediately
-let justFinishedTournamentDate = null
 
 // Lucky draw state (in-memory only)
 const luckyWinnerByDate = {}          // { 'YYYY-MM-DD': 'Player Name' }
@@ -1675,7 +1262,7 @@ function clearAllLucky () {
 /* persistLuckyToRecap removed — recap must be updated only on "Fin de tournoi" */
 
 // Update button state by checking both memory and persisted recap
-    async function updateLuckyButtonState () {
+async function updateLuckyButtonState () {
   try {
     const btn = document.getElementById('btn-lucky-draw')
     if (!btn) return
@@ -1684,8 +1271,6 @@ function clearAllLucky () {
     if (luckyDrawInProgressMap.has(dateIso)) return
     // Do NOT acquire the in-progress lock here — locks are added/removed by the
     // actual draw handler to avoid blocking the button permanently.
-    // If a lucky winner already exists for this date, clear previous 'chanceux' state
-    try { clearLuckyForDate(dateIso) } catch (_e) {}
     // Keep the lucky-draw enabled while the tournament is ongoing.
     // Disable the button only if the tournament is finalized (an entry exists in recap).
     try {
@@ -2039,18 +1624,6 @@ function findRowByName (scores, name) {
 
 // Adjust scrolling mode for player lists: switch to vertical single-column
 // layout (with overflow-y) when the current layout would produce more than 4 columns.
-function detectColumnsFromLayout (container) {
-  try {
-    const children = Array.from(container.children).filter(c => c.offsetParent !== null)
-    if (!children.length) return 0
-    const firstTop = children[0].offsetTop
-    let cols = 0
-    for (const c of children) if (c.offsetTop === firstTop) cols++
-    return Math.max(1, cols)
-  } catch (e) {
-    return 1
-  }
-}
 
 function updatePlayerListScrollMode () {
   try {
@@ -2077,7 +1650,6 @@ window.addEventListener('resize', () => {
     }, 120)
   } catch (_e) {}
 })
-
 
 // Mode de jeu : 'normal' (par défaut), 'morts', 'exclu', 'tables56'
 function setMode (m) {
@@ -2413,25 +1985,25 @@ function buildPlanTableViewHtml ({ rotations, rotationsKeys, exclusByManche, irr
   const currentMancheIndex = Math.max(0, Math.min(rotationsKeys.length - 1, Number(activeMancheIndex) || 0))
   const visibleMancheIndices = modeExclu
     ? rotationsKeys.reduce((acc, rotName, idx) => {
-        if (idx < currentMancheIndex && hasValidatedMancheSnapshot(rotName, idx)) acc.push(idx)
-        if (idx === currentMancheIndex) acc.push(idx)
-        return acc
-      }, [])
+      if (idx < currentMancheIndex && hasValidatedMancheSnapshot(rotName, idx)) acc.push(idx)
+      if (idx === currentMancheIndex) acc.push(idx)
+      return acc
+    }, [])
     : rotationsKeys
-        .map((_, idx) => idx)
-        .filter((idx) => {
-          // In serpentin mode, show the true last manche only once the
-          // previous manche has been validated (same behavior as card view).
-          const hasSerpentinLastInView = serpentinOn && Number(totalNbManches) > 1 && rotationsKeys.length >= Number(totalNbManches)
-          if (!hasSerpentinLastInView) return true
+      .map((_, idx) => idx)
+      .filter((idx) => {
+        // In serpentin mode, show the true last manche only once the
+        // previous manche has been validated (same behavior as card view).
+        const hasSerpentinLastInView = serpentinOn && Number(totalNbManches) > 1 && rotationsKeys.length >= Number(totalNbManches)
+        if (!hasSerpentinLastInView) return true
 
-          const serpentinLastIdx = Number(totalNbManches) - 1
-          if (idx !== serpentinLastIdx) return true
+        const serpentinLastIdx = Number(totalNbManches) - 1
+        if (idx !== serpentinLastIdx) return true
 
-          const prevIdx = serpentinLastIdx - 1
-          const prevRotName = rotationsKeys && rotationsKeys[prevIdx] ? rotationsKeys[prevIdx] : null
-          return hasValidatedMancheSnapshot(prevRotName, prevIdx)
-        })
+        const prevIdx = serpentinLastIdx - 1
+        const prevRotName = rotationsKeys && rotationsKeys[prevIdx] ? rotationsKeys[prevIdx] : null
+        return hasValidatedMancheSnapshot(prevRotName, prevIdx)
+      })
   if (!visibleMancheIndices.length) visibleMancheIndices.push(currentMancheIndex)
   const mancheCols = visibleMancheIndices.map(() => '<col class="col-manche">').join('')
   const headerCols = visibleMancheIndices
@@ -2622,16 +2194,16 @@ async function updateRotationsDisplay () {
 
   const htmlForRotations = isPlanTableViewEnabled()
     ? buildPlanTableViewHtml({
-        rotations: dernierDictRotations,
-        rotationsKeys,
-        exclusByManche: exclus,
-        irregularSeatsByManche,
-        modeExclu,
-        activeMancheIndex: selIdx,
-        serpentinOn,
-        totalNbManches: Number(nbPartiesInput && nbPartiesInput.value || 0),
-        rowsPerZone: getPlanTableRowsPerZone()
-      })
+      rotations: dernierDictRotations,
+      rotationsKeys,
+      exclusByManche: exclus,
+      irregularSeatsByManche,
+      modeExclu,
+      activeMancheIndex: selIdx,
+      serpentinOn,
+      totalNbManches: Number(nbPartiesInput && nbPartiesInput.value || 0),
+      rowsPerZone: getPlanTableRowsPerZone()
+    })
     : rotationsKeys
       .map((nomRot, mancheIndex) => {
         const tables = dernierDictRotations[nomRot] || []
@@ -3017,7 +2589,7 @@ async function applyExclusToRotations (exclusArr) {
 // ------------------ Joueurs / tirage ------------------
 
 // Manual composition: extracted to lib; initialize with app API
-const { openCompositionModal: _openCompositionModal, closeCompositionModal: _closeCompositionModal, syncCompositionToPlan: _syncCompositionToPlan } = initComposition({
+const { openCompositionModal: _openCompositionModal } = initComposition({
   getListeTournoi: () => listeTournoi,
   setListeTournoi: (v) => { listeTournoi = v },
   getDernierFullTirage: () => dernierFullTirage,
@@ -3057,8 +2629,6 @@ const { openCompositionModal: _openCompositionModal, closeCompositionModal: _clo
 
 // Expose names used elsewhere in file
 const openCompositionModal = _openCompositionModal
-const closeCompositionModal = _closeCompositionModal
-const syncCompositionToPlan = _syncCompositionToPlan
 
 // also expose a quick access button in 'Joueurs / Tirage' if present
 const btnManualCompositionJoueurs = document.getElementById('btn-manual-composition-joueurs')
@@ -3409,8 +2979,6 @@ async function ajouterJoueur (nomInput, addToTournoi = false) {
     await renderListeGenerale()
   }
 }
-// Gestion des Morts (boutons fixes) - SUPPRIMÉ
-// document.querySelectorAll(".btn-add-mort").forEach((btn) => {...});
 
 document
   .getElementById('btn-vider-liste-generale')
@@ -3546,7 +3114,6 @@ async function mettreAJourSelectRotationsEtTables () {
       }
     }
 
-
     const disabledAttr = accessible ? '' : 'disabled'
     const styleAttr = accessible ? '' : "style='color: #888; font-style: italic;'"
     const label = accessible ? nom : `${nom} (Verrouillée)`
@@ -3593,10 +3160,10 @@ async function validateAndPersistTable (tData, tblEl, mancheIndex = -1) {
 
       if (mancheIndex === r) {
         // diagnostics
-        try { if (typeof process !== 'undefined' && process.stdout && process.stdout.write) process.stdout.write(`[validateTable] mancheIndex=${mancheIndex} row=${r} inputVals=${inputs.map(i=>i.value).join('|')}\n`) } catch(_e){}
+        try { if (typeof process !== 'undefined' && process.stdout && process.stdout.write) process.stdout.write(`[validateTable] mancheIndex=${mancheIndex} row=${r} inputVals=${inputs.map(i=>i.value).join('|')}\n`) } catch (_e){}
         // check that every player in this manche has a non-empty entry (exclude disabled dealer)
         mancheAllFilled = inputs.filter(i => !i.disabled).every(i => i.value !== '')
-        try { if (typeof process !== 'undefined' && process.stdout && process.stdout.write) process.stdout.write(`[validateTable] mancheAllFilled=${mancheAllFilled}\n`) } catch(_e){}
+        try { if (typeof process !== 'undefined' && process.stdout && process.stdout.write) process.stdout.write(`[validateTable] mancheAllFilled=${mancheAllFilled}\n`) } catch (_e){}
       }
 
       let rowScores = new Array(tableSize).fill(null)
@@ -3807,15 +3374,6 @@ async function performGlobalValidateManche () {
       }
     } catch (_e) { /* ignore */ }
 
-    // Clear the next manche for all tables
-    try {
-      const idx = selectRotation.selectedIndex || 0
-      const nextIdx = idx + 1
-      const persistedNow = await getScoresParTable() || []
-      const cleared = clearNextManche(persistedNow, nextIdx)
-      await setScoresParTable(cleared)
-    } catch (e) { console.warn('clear next manche (legacy UI) failed', e) }
-
     // fallback: if no transfer occurred but persisted tables show the current
     // manche fully filled, perform the tournament score transfer ourselves.
     if (!anyTransfer) {
@@ -3988,7 +3546,6 @@ async function renderSaisieParTable () {
     // NOTE: per-table validation implementation moved to module-level `validateAndPersistTable`
     // to make the global validation accessible from header buttons and other UI paths.
 
-
     // merge rotation specification with any persisted table data,
     // resetting entries whose player list no longer matches.
     let normalizedTables = mergeRotationWithStoredTables(tables, tablesData || [])
@@ -4015,7 +3572,6 @@ async function renderSaisieParTable () {
         })
       } catch (_e) { /* non-blocking */ }
     }
-    const isValidatedMancheView = isValidatedManche && !validatedEditMode
 
     // Récupérer les exclus (liste par manche) pour cette rotation
     let exclusArr = []
@@ -4028,7 +3584,7 @@ async function renderSaisieParTable () {
       const inExcluModeTop = (typeof getMode === 'function' && getMode() === 'exclu')
       const selIdxTop = (selectRotation && typeof selectRotation.selectedIndex === 'number') ? selectRotation.selectedIndex : 0
       // réutiliser `exclusArr` défini plus haut
-      const exclusArrTop = exclusArr || []
+
       if (inExcluModeTop) {
         let hasValidated = false
         try {
@@ -4150,8 +3706,8 @@ async function renderSaisieParTable () {
 
       const divTable = document.createElement('div')
       divTable.className = 'fast-table-card saisie-card'
-    // Ensure card carries the table id so performGlobalValidateManche can read it
-    divTable.dataset.table = String(tData.table)
+      // Ensure card carries the table id so performGlobalValidateManche can read it
+      divTable.dataset.table = String(tData.table)
       divTable.style.padding = '1px'
       divTable.style.background = '#1e1e1e'
       divTable.style.display = 'inline-block'
@@ -4163,25 +3719,25 @@ async function renderSaisieParTable () {
       title.style.textAlign = 'center'
       // add trash icon for clearing this table (replaces reset button)
       if (!isValidatedManche || validatedEditMode) {
-      const trashIcon = document.createElement('span')
-      trashIcon.className = 'btn-trash'
-      trashIcon.textContent = '🗑︎'
-      trashIcon.title = 'Réinitialiser cette table'
-      trashIcon.style.cursor = 'pointer'
-      trashIcon.style.marginLeft = '8px'
-      trashIcon.addEventListener('click', async () => {
+        const trashIcon = document.createElement('span')
+        trashIcon.className = 'btn-trash'
+        trashIcon.textContent = '🗑︎'
+        trashIcon.title = 'Réinitialiser cette table'
+        trashIcon.style.cursor = 'pointer'
+        trashIcon.style.marginLeft = '8px'
+        trashIcon.addEventListener('click', async () => {
         // Reset table immediately without confirmation
-        tData.parties = tData.parties.map(p => ({ partie: p.partie, scores: new Array(tData.players.length).fill(null) }))
-        tData.totals = new Array(tData.players.length).fill(0)
-        let tablesData = []
-        try { tablesData = await getScoresParTable() || [] } catch (_e) { tablesData = [] }
-        const idx = (tablesData || []).findIndex(x => Number(x.table) === Number(tData.table))
-        if (idx >= 0) tablesData[idx] = tData
-        else tablesData.push(tData)
-        await setScoresParTable(tablesData)
-        renderSaisie()
-      })
-      title.appendChild(trashIcon)
+          tData.parties = tData.parties.map(p => ({ partie: p.partie, scores: new Array(tData.players.length).fill(null) }))
+          tData.totals = new Array(tData.players.length).fill(0)
+          let tablesData = []
+          try { tablesData = await getScoresParTable() || [] } catch (_e) { tablesData = [] }
+          const idx = (tablesData || []).findIndex(x => Number(x.table) === Number(tData.table))
+          if (idx >= 0) tablesData[idx] = tData
+          else tablesData.push(tData)
+          await setScoresParTable(tablesData)
+          renderSaisie()
+        })
+        title.appendChild(trashIcon)
       }
       divTable.appendChild(title)
 
@@ -4246,18 +3802,6 @@ async function renderSaisieParTable () {
         tr.appendChild(tdP)
 
         const tableSize = tData.players.length
-
-        // Determine whether this particular partie (manche) is considered
-        // validated. We treat a manche as validated when any of the following
-        // holds:
-        // - the model already contains `part.locked` (legacy)
-        // - the validated snapshot for this rotation contains fully-filled scores
-        // - the persisted `scores_par_table` entry for this table contains
-        //   fully-filled scores for this manche
-        const persistedTablesForRender = tablesData || []
-        const snapshotTablesForRender = validatedSnapshot || []
-        const findPersistedEntry = (tblId) => (persistedTablesForRender || []).find(x => Number(x.table) === Number(tblId))
-        const findSnapshotEntry = (tblId) => (snapshotTablesForRender || []).find(x => Number(x.table) === Number(tblId))
 
         // Helper: recompute and refresh Totaux display from `tData.parties`
         const updateTotalsDisplay = () => {
@@ -4351,7 +3895,7 @@ async function renderSaisieParTable () {
         // keep tData.parties in sync while editing (no live Totaux updates)
         // (totaux updated when user clique sur le bouton de validation de table)
         // compute dealer index for 5-player tables: order N(0), O(3), S(1), E(2), 5th(4)
-        const dealerOrder = [0,3,1,2,4]
+        const dealerOrder = [0, 3, 1, 2, 4]
         const isFive = tableSize === 5
         const dealerIdx = isFive ? dealerOrder[partIdx % 5] : -1
         // Selected manche index (used to restrict edits in 'exclu' mode)
@@ -4360,8 +3904,7 @@ async function renderSaisieParTable () {
         const inExcluMode = (typeof getMode === 'function' && getMode() === 'exclu')
 
         part.scores.forEach((cellVal, colIdx) => {
-          const snapshotEntry = findSnapshotEntry(tData.table)
-          const persistedEntry = findPersistedEntry(tData.table)
+
           // A manche is considered validated only when the explicit `locked`
           // flag is present (set by the validation checkbox). Ignore the
           // currently edited manche (`selIdx`) so it stays editable.
@@ -4379,7 +3922,7 @@ async function renderSaisieParTable () {
           inp.autocomplete = 'off'
           inp.setAttribute('spellcheck', 'false')
           inp.setAttribute('autocorrect', 'off')
-          inp.name = `tbl-${tData.table}-p${partIdx}-c${colIdx}-${Date.now()}-${Math.random().toString(36).substr(2,5)}`
+          inp.name = `tbl-${tData.table}-p${partIdx}-c${colIdx}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`
           inp.value = (cellVal === null || cellVal === undefined) ? '' : String(cellVal)
           inp.classList.add('saisie-input')
           inp.dataset.colIdx = String(colIdx)
@@ -4402,9 +3945,8 @@ async function renderSaisieParTable () {
             td.classList.add('dealer-cell')
           }
 
-            // locked flag indicates the manche has been validated; enforcement
-            // is handled below with awareness of the excluded player.
-          
+          // locked flag indicates the manche has been validated; enforcement
+          // is handled below with awareness of the excluded player.
 
           // Validated manche view: inputs read-only for review unless user
           // toggled edit mode (isValidatedMancheView === true => read-only)
@@ -4456,51 +3998,51 @@ async function renderSaisieParTable () {
           // allow changes when NOT in validated read-only view (i.e. either
           // normal mode or validatedEditMode === true)
           if (!(isValidatedManche && !validatedEditMode) && !(inExcluMode && partIsValidated)) {
-          inp.onchange = (ev) => {
-            const rowInputs = Array.from(tr.querySelectorAll('input'))
-            rowInputs.forEach((ri) => {
-              if (ri === ev.target) return
-              if (ri.disabled || ri.classList.contains('dealer-input')) return
-              ri.value = ''
-            })
-            computeRowAndFill(tr)
-            // autosave avec debounce : évite de saturer le canal IPC à chaque frappe.
-            // Lecture depuis le cache localStorage (synchrone) pour supprimer l'aller-retour IPC en lecture.
-            clearTimeout(_saveTimer)
-            const _genAtSave = _scoresParTableGeneration
-            _saveTimer = setTimeout(async () => {
+            inp.onchange = (ev) => {
+              const rowInputs = Array.from(tr.querySelectorAll('input'))
+              rowInputs.forEach((ri) => {
+                if (ri === ev.target) return
+                if (ri.disabled || ri.classList.contains('dealer-input')) return
+                ri.value = ''
+              })
+              computeRowAndFill(tr)
+              // autosave avec debounce : évite de saturer le canal IPC à chaque frappe.
+              // Lecture depuis le cache localStorage (synchrone) pour supprimer l'aller-retour IPC en lecture.
+              clearTimeout(_saveTimer)
+              const _genAtSave = _scoresParTableGeneration
+              _saveTimer = setTimeout(async () => {
               // Si les scores ont été réinitialisés entre-temps (nouvelle composition),
               // ne pas réécrire les anciens scores dans le stockage.
-              if (_scoresParTableGeneration !== _genAtSave) return
-              try {
-                let tablesData
+                if (_scoresParTableGeneration !== _genAtSave) return
                 try {
-                  const cached = localStorage.getItem('scores_par_table')
-                  tablesData = cached ? JSON.parse(cached) : []
-                } catch (_e) { tablesData = [] }
-                const idx = tablesData.findIndex(x => Number(x.table) === Number(tData.table))
-                if (idx >= 0) tablesData[idx] = tData
-                else tablesData.push(tData)
-                await setScoresParTable(tablesData)
-              } catch (_e) {
-                console.warn('autosave table failed', _e)
-              }
-            }, 250)
-          }
+                  let tablesData
+                  try {
+                    const cached = localStorage.getItem('scores_par_table')
+                    tablesData = cached ? JSON.parse(cached) : []
+                  } catch (_e) { tablesData = [] }
+                  const idx = tablesData.findIndex(x => Number(x.table) === Number(tData.table))
+                  if (idx >= 0) tablesData[idx] = tData
+                  else tablesData.push(tData)
+                  await setScoresParTable(tablesData)
+                } catch (_e) {
+                  console.warn('autosave table failed', _e)
+                }
+              }, 250)
+            }
 
-          // When focusing a cell, compute for the previously focused row (if any)
-          // then compute for the newly focused row so defenders appear immediately.
-          inp.onfocus = () => {
-            if (lastFocusedRow && lastFocusedRow !== tr) computeRowAndFill(lastFocusedRow)
-            lastFocusedRow = tr
-            computeRowAndFill(tr)
-          }
+            // When focusing a cell, compute for the previously focused row (if any)
+            // then compute for the newly focused row so defenders appear immediately.
+            inp.onfocus = () => {
+              if (lastFocusedRow && lastFocusedRow !== tr) computeRowAndFill(lastFocusedRow)
+              lastFocusedRow = tr
+              computeRowAndFill(tr)
+            }
 
-          // When leaving a cell/row, ensure the row is computed.
-          inp.onblur = () => {
+            // When leaving a cell/row, ensure the row is computed.
+            inp.onblur = () => {
             // slight delay so focus transitions settle when user tabs/clicks next
-            setTimeout(() => computeRowAndFill(tr), 0)
-          }
+              setTimeout(() => computeRowAndFill(tr), 0)
+            }
           } // end if !isValidatedManche
 
           td.appendChild(inp)
@@ -4538,7 +4080,6 @@ async function renderSaisieParTable () {
       divTable.appendChild(tbl)
 
       // Totaux initialisés depuis `tData.totals` (pas de calcul live ici)
-
 
       containerSaisie.appendChild(divTable)
     })
@@ -4612,7 +4153,7 @@ async function renderSaisie () {
 }
 
 // export functions for unit tests
-export function setListeTournoiForTests(arr) { try { listeTournoi = Array.isArray(arr) ? arr.slice() : [] } catch (_e) {} }
+export function setListeTournoiForTests (arr) { try { listeTournoi = Array.isArray(arr) ? arr.slice() : [] } catch (_e) {} }
 // also expose manual-mode helpers so tests can verify tab locking behavior
 export { validateAndPersistTable, renderSaisieParTable, updateRotationsDisplay, mettreAJourSelectRotationsEtTables, performGlobalValidateManche, rebuildRotationsAfterNbChange, lockManualModeUI, unlockManualModeUI, isManualModeActive, maybeUnlockUIForNormalFlow }
 
@@ -4622,37 +4163,6 @@ export { validateAndPersistTable, renderSaisieParTable, updateRotationsDisplay, 
    have been intentionally removed to avoid runtime style mutations. */
 
 // Helper pour effacer scores d'une table (mode correction)
-async function effacerScoresTable (nomsJoueurs, indexRot) {
-  const scores = await getScoresTournoi()
-  let modified = false
-
-  nomsJoueurs.forEach(nom => {
-    const row = scores.find(r => r[0] === nom)
-    // row attends : [Nom, S1, S2, ..., Total]
-    // Si indexRot=0 (Manche 1), on a [Nom, S1, Total]. Length = 3.
-    // Si indexRot=1 (Manche 2), on a [Nom, S1, S2, Total]. Length = 4.
-    // Donc on cible length == indexRot + 3.
-    if (row && row.length === indexRot + 3) {
-      // On retire Total et le Score ciblé (qui est le dernier)
-      row.pop() // Total
-      row.pop() // Score
-
-      // On recalcule le nouveau total avec ce qui reste
-      // row est maintenant [Nom, S1...]
-      const numericScores = row.slice(1).map(Number)
-      const newTotal = numericScores.reduce((a, b) => a + b, 0)
-      row.push(newTotal)
-      modified = true
-    }
-  })
-
-  if (modified) {
-    await setScoresTournoi(scores)
-    await renderFeuilleSoiree()
-  } else {
-    showAlert("Impossible d'effacer : soit la manche n'existe pas, soit la manche suivante est déjà saisie.")
-  }
-}
 
 // Garantit qu'un joueur exclu pour la manche `indexRot` a bien un score 180 enregistré pour cette manche.
 // Retourne true si une insertion a été réalisée, false sinon.
@@ -4726,7 +4236,6 @@ async function ensureExcluHasScoreForManche (indexRot) {
   }
 }
 
-
 btnTirage.addEventListener('click', async () => {
   try {
     // Removed 12-player guard — allow tirage for any number of players
@@ -4777,18 +4286,18 @@ btnTirage.addEventListener('click', async () => {
       if (choice === -1) return // cancelled via overlay
       const selected = buttons[choice]
 
-        if (selected && selected.startsWith('Ajouter')) { // Ajouter morts (avec choix X2/X3)
-          // determine divisor from label and persist preference
-          const divisor = selected.includes('X2') ? 2 : 3
-          try { localStorage.setItem('tarot_morts_divisor', String(divisor)) } catch (_e) {}
-          for (let i = 0; i < aAjouter; i++) {
-            let k = 1
-            while (listeTournoi.some((n) => n && String(n).toUpperCase() === `MORT ${k}`)) k++
-            listeTournoi.push(`Mort ${k}`)
-          }
-          // Marquer le mode de jeu explicitement comme 'morts'
-          setMode('morts')
-          await refreshTournoiListUi()
+      if (selected && selected.startsWith('Ajouter')) { // Ajouter morts (avec choix X2/X3)
+        // determine divisor from label and persist preference
+        const divisor = selected.includes('X2') ? 2 : 3
+        try { localStorage.setItem('tarot_morts_divisor', String(divisor)) } catch (_e) {}
+        for (let i = 0; i < aAjouter; i++) {
+          let k = 1
+          while (listeTournoi.some((n) => n && String(n).toUpperCase() === `MORT ${k}`)) k++
+          listeTournoi.push(`Mort ${k}`)
+        }
+        // Marquer le mode de jeu explicitement comme 'morts'
+        setMode('morts')
+        await refreshTournoiListUi()
       } else if (selected === 'Créer des tables de 5 ou 6 joueurs') { // Tables 5/6
         // Mettre le mode à 'tables56'
         setMode('tables56')
@@ -4969,7 +4478,7 @@ btnTirage.addEventListener('click', async () => {
 
           const parent = a.parentNode
           // robust swap
-          const nextA = a.nextElementSibling === b ? a : a.nextSibling
+
           parent.insertBefore(b, a)
         }
 
@@ -5073,7 +4582,7 @@ btnTirage.addEventListener('click', async () => {
 
     // Initialize redistrib banner (only banner; no column logic)
     try {
-      const iso = (typeof getTodayIso === 'function') ? getTodayIso() : new Date().toISOString().slice(0,10)
+      const iso = (typeof getTodayIso === 'function') ? getTodayIso() : new Date().toISOString().slice(0, 10)
       // Count active players for Jeudi (exclude 'Mort' placeholders). Prefer activeTirage when available.
       let nbPlayers = 0
       try {
@@ -5104,65 +4613,65 @@ btnTirage.addEventListener('click', async () => {
       btnLuckyDraw.__directLuckyAttached = true
     }
 
-// duplicate handleLuckyDrawClick removed — primary definition is kept earlier in the file
+    // duplicate handleLuckyDrawClick removed — primary definition is kept earlier in the file
 
-// Global capture listeners to detect pointer/mouse events targeting the lucky button
-// Defensive: if the click is intercepted/stopped before bubble phase, trigger the
-// handler in capture phase (pointerdown). Lucky-draw logic itself guards against
-// re-entrancy so this is safe.
-if (!window.__luckyPointerDebugAttached) {
-  try {
-    document.addEventListener('pointerdown', (ev) => {
+    // Global capture listeners to detect pointer/mouse events targeting the lucky button
+    // Defensive: if the click is intercepted/stopped before bubble phase, trigger the
+    // handler in capture phase (pointerdown). Lucky-draw logic itself guards against
+    // re-entrancy so this is safe.
+    if (!window.__luckyPointerDebugAttached) {
       try {
-        if (ev && ev.target && ev.target.closest && ev.target.closest('#btn-lucky-draw')) {
-          // Call the handler immediately in capture phase to survive stopped propagation
-          try { void handleLuckyDrawClick(ev) } catch (_e) { /* ignore */ }
-        }
-      } catch (_e) {}
-    }, true)
+        document.addEventListener('pointerdown', (ev) => {
+          try {
+            if (ev && ev.target && ev.target.closest && ev.target.closest('#btn-lucky-draw')) {
+              // Call the handler immediately in capture phase to survive stopped propagation
+              try { void handleLuckyDrawClick(ev) } catch (_e) { /* ignore */ }
+            }
+          } catch (_e) {}
+        }, true)
 
-    // Keep mousedown capture for diagnostics (no-op) to avoid duplicate triggers.
-    document.addEventListener('mousedown', (ev) => {
+        // Keep mousedown capture for diagnostics (no-op) to avoid duplicate triggers.
+        document.addEventListener('mousedown', (ev) => {
+          try {
+            if (ev && ev.target && ev.target.closest && ev.target.closest('#btn-lucky-draw')) {
+              // intentionally no-op
+            }
+          } catch (_e) {}
+        }, true)
+
+        window.__luckyPointerDebugAttached = true
+      } catch (_e) {}
+    }
+
+    // Delegated click handler (falls back to handleLuckyDrawClick)
+    // More robust: support text-node targets and clicks on inner elements that may not support closest.
+    document.addEventListener('click', (ev) => {
       try {
-        if (ev && ev.target && ev.target.closest && ev.target.closest('#btn-lucky-draw')) {
-          // intentionally no-op
-        }
-      } catch (_e) {}
-    }, true)
-
-    window.__luckyPointerDebugAttached = true
-  } catch (_e) {}
-}
-
-// Delegated click handler (falls back to handleLuckyDrawClick)
-// More robust: support text-node targets and clicks on inner elements that may not support closest.
-document.addEventListener('click', (ev) => {
-  try {
-    const btnEl = document.getElementById('btn-lucky-draw')
-    const targetIsWithinBtn = btnEl && (
-      ev.target === btnEl ||
+        const btnEl = document.getElementById('btn-lucky-draw')
+        const targetIsWithinBtn = btnEl && (
+          ev.target === btnEl ||
       (btnEl.contains && btnEl.contains(ev.target)) ||
       (ev.target && ev.target.closest && ev.target.closest('#btn-lucky-draw'))
-    )
-    if (targetIsWithinBtn) {
-      void handleLuckyDrawClick(ev)
-    }
-  } catch (e) {
-    console.error('Delegated lucky-draw click failed', e)
-  }
-})
+        )
+        if (targetIsWithinBtn) {
+          void handleLuckyDrawClick(ev)
+        }
+      } catch (e) {
+        console.error('Delegated lucky-draw click failed', e)
+      }
+    })
 
-// Ensure a direct handler exists at script load (defensive; navigation code re-attaches too)
-try {
-  const __btnInit = document.getElementById('btn-lucky-draw')
-  if (__btnInit && !__btnInit.__directLuckyAttached) {
-    __btnInit.addEventListener('click', (ev) => { void handleLuckyDrawClick(ev) })
-    __btnInit.__directLuckyAttached = true
-  }
-} catch (_e) {}
+    // Ensure a direct handler exists at script load (defensive; navigation code re-attaches too)
+    try {
+      const __btnInit = document.getElementById('btn-lucky-draw')
+      if (__btnInit && !__btnInit.__directLuckyAttached) {
+        __btnInit.addEventListener('click', (ev) => { void handleLuckyDrawClick(ev) })
+        __btnInit.__directLuckyAttached = true
+      }
+    } catch (_e) {}
 
-// Ensure button state is synced after handler registration
-try { updateLuckyButtonState() } catch (_e) {}
+    // Ensure button state is synced after handler registration
+    try { updateLuckyButtonState() } catch (_e) {}
 
     const nbParties = Number(nbPartiesInput.value || 1)
     // S'assurer que le tableau d'exclus a au moins nbParties de longueur
@@ -5950,8 +5459,8 @@ async function renderFeuilleSoiree () {
     return ''
   }
 
-// Prepend static Rang header and player/name header
-    const headers = ['<div class="col-rang-header">Rang</div>', `<div class="sort-header" data-sort="nom" style="cursor:pointer">Joueur${getSortMark('nom')}</div>`]
+  // Prepend static Rang header and player/name header
+  const headers = ['<div class="col-rang-header">Rang</div>', `<div class="sort-header" data-sort="nom" style="cursor:pointer">Joueur${getSortMark('nom')}</div>`]
 
   // NOUVEAU : Total juste après le nom
   headers.push(`<div class="header-date-cell sort-header" data-sort="total" style="cursor:pointer; color:#ffb300;"><span>Total</span><span>soirée${getSortMark('total')}</span></div>`)
@@ -6005,7 +5514,7 @@ async function renderFeuilleSoiree () {
     if (existingBanner) existingBanner.remove()
   } catch (e) { /* ignore */ }
 
-// Redistrib banner removed — no action
+  // Redistrib banner removed — no action
 
   // Compute redistribution places for the date in the date field (display-only)
   try {
@@ -6345,84 +5854,29 @@ async function renderClassement () {
 const btnEffacerCognin = document.getElementById('btn-effacer-cognin')
 const btnExportPdfCognin = document.getElementById('btn-export-pdf-cognin')
 
-// === FONCTION SAUVEGARDE GLOBALE (Recap + Classement + Joueurs) ===
-async function exportBackupJSON (scope = 'general') {
-  try {
-    const joueurs = await loadListeJoueurs()
-    const backupData = scope === 'players' ? {
-      backupType: 'players', dateExport: new Date().toISOString(), joueurs
-    } : {
-      dateExport: new Date().toISOString(),
-      backupType: 'general',
-      recap: await getRecap(),
-      classement: await getClassement(),
-      joueurs,
-      joueursTournoi: await loadJoueursTournoi(),
-      rotationTools: {
-        ...await rotationTools.export(),
-        tournament: {
-          tirage: loadTirage(), fullTirage: dernierFullTirage, mode: getMode(),
-          rounds: Number(nbPartiesInput.value), serpentin: getSerpentinEnabled(),
-          exclusions: await getExclusTournoi(), scores: await getScoresTournoi(),
-          tables: await getScoresParTable(),
-          snapshots: JSON.parse(localStorage.getItem('validated_manches_data') || '{}'),
-          selectedRound: Math.max(0, selectRotation?.selectedIndex || 0)
-        }
+// Données de sauvegarde : conserver les clés pour les anciens fichiers JSON.
+async function collectBackupData (scope) {
+  const joueurs = await loadListeJoueurs()
+  return scope === 'players' ? {
+    backupType: 'players', dateExport: new Date().toISOString(), joueurs
+  } : {
+    dateExport: new Date().toISOString(),
+    backupType: 'general',
+    recap: await getRecap(),
+    classement: await getClassement(),
+    joueurs,
+    joueursTournoi: await loadJoueursTournoi(),
+    rotationTools: {
+      ...await rotationTools.export(),
+      tournament: {
+        tirage: loadTirage(), fullTirage: dernierFullTirage, mode: getMode(),
+        rounds: Number(nbPartiesInput.value), serpentin: getSerpentinEnabled(),
+        exclusions: await getExclusTournoi(), scores: await getScoresTournoi(),
+        tables: await getScoresParTable(),
+        snapshots: JSON.parse(localStorage.getItem('validated_manches_data') || '{}'),
+        selectedRound: Math.max(0, selectRotation?.selectedIndex || 0)
       }
     }
-
-    const now = new Date()
-    const jj = String(now.getDate()).padStart(2, '0')
-    const mm = String(now.getMonth() + 1).padStart(2, '0')
-    const aaaa = now.getFullYear()
-    const hh = String(now.getHours()).padStart(2, '0')
-    const min = String(now.getMinutes()).padStart(2, '0')
-
-    const jsonStr = JSON.stringify(backupData, null, 2)
-    const filename = `${scope === 'players' ? 'liste_joueurs' : 'sauvegarde_tarot'}_${jj}-${mm}-${aaaa}_${hh}h${min}.json`
-
-    // Sauvegarde automatique via Electron
-    if (window.electronAPI && window.electronAPI.saveBackup) {
-      const res = await window.electronAPI.saveBackup(filename, jsonStr)
-      if (res.success) {
-        showAlert(`Sauvegarde réussie !\n\nDossier : Documents/Sauvegardes tournois de tarot\nFichier : ${filename}`)
-        return
-      } else {
-        console.error(res.error)
-      }
-    }
-
-    // Mode web : sauvegarder via l'API backend
-    if (!window.electronAPI) {
-      try {
-        const res = await fetch('/api/backups', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename, content: jsonStr })
-        })
-        const data = await res.json()
-        if (data.success) {
-          showAlert(`Sauvegarde réussie !\n\nFichier : ${filename}`)
-          return
-        }
-      } catch (_e) { /* fallback au téléchargement */ }
-    }
-
-    // Fallback : téléchargement direct
-    const blob = new Blob([jsonStr], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = filename
-
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-
-    // Pause pour laisser le temps au téléchargement
-    await new Promise(resolve => setTimeout(resolve, 1500))
-  } catch (e) {
-    console.error('Erreur sauvegarde', e)
-    showAlert('Erreur lors de la tentative de sauvegarde.')
   }
 }
 
@@ -6486,38 +5940,6 @@ btnEffacerClassement.addEventListener('click', effacerToutLesClassements)
 
 if (btnEffacerCognin) {
   btnEffacerCognin.addEventListener('click', effacerToutLesClassements)
-}
-
-// Gestion Restauration Sauvegarde
-// Si btnRestoreBackup n'existe plus, on n'a plus besoin du listener qui lui était attaché.
-// if (btnRestoreBackup && inputBackupFile) {
-//   btnRestoreBackup.addEventListener("click", () => {
-//     inputBackupFile.click();
-//   });
-// }
-
-if (inputBackupFile) {
-  inputBackupFile.addEventListener('change', (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = async (evt) => {
-      try {
-        const json = JSON.parse(evt.target.result)
-
-        if (await askConfirm(`Restaurer les données depuis la sauvegarde du ${json.dateExport ? new Date(json.dateExport).toLocaleDateString() : 'date inconnue'} ?\n\n${restoreWarning()}`)) {
-          await applyRestore(json, restoreScope)
-        }
-      } catch (err) {
-        console.error(err)
-        showAlert('Erreur lors de la lecture du fichier : ' + err.message)
-      } finally {
-        inputBackupFile.value = '' // Reset pour permettre de recharger le même fichier si besoin
-      }
-    }
-    reader.readAsText(file)
-  })
 }
 
 async function applyRestore (json, scope = 'general') {
@@ -6639,7 +6061,7 @@ async function exportCurrentToPdf () {
     // triggerPrint affiche un bouton qui appelle window.print() directement
     // dans le handler click (vrai geste utilisateur pour Chrome Android)
     const d = new Date()
-    const todayFr = `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`
+    const todayFr = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
     const pdfFilename = isCognin ? `Classement Cognin au ${todayFr}.pdf` : `Classement annuel au ${todayFr}.pdf`
     triggerPrint(() => {
       document.getElementById('print-container').innerHTML = ''
@@ -6854,12 +6276,12 @@ async function preparePrintView (type) {
           ${pDate === 0 && type === 'cognin' ? '<th style="width:50px">Gains</th>' : ''}
           ${pDate === 0 ? '<th style="width:50px">Total<br>Général</th>' : ''}
           ${pageDates.map(d => {
-             const [y, m, day] = d.split('-')
-             const isJeudi = new Date(y, m - 1, day).getDay() === 4
-             // Couleur bleue pour les jeudis UNIQUEMENT en mode Cognin
-             const style = (type === 'cognin' && isJeudi) ? 'color:#2196F3' : ''
-             return `<th style="width:55px; ${style}">${formatDateShort(d).replace(' ', '<br>')}</th>`
-          }).join('')}
+    const [y, m, day] = d.split('-')
+    const isJeudi = new Date(y, m - 1, day).getDay() === 4
+    // Couleur bleue pour les jeudis UNIQUEMENT en mode Cognin
+    const style = (type === 'cognin' && isJeudi) ? 'color:#2196F3' : ''
+    return `<th style="width:55px; ${style}">${formatDateShort(d).replace(' ', '<br>')}</th>`
+  }).join('')}
         </tr></thead>`
       table.innerHTML = theadHtml
 
@@ -6875,14 +6297,14 @@ async function preparePrintView (type) {
              ${pDate === 0 && type === 'classement' ? `<td>${row.gains ? row.gains + '\u20ac' : ''}</td>` : ''}
              ${pDate === 0 && type === 'cognin' ? `<td>${row.gains ? row.gains + '\u20ac' : ''}</td>` : ''}             ${pDate === 0 ? `<td><strong>${row.total}</strong></td>` : ''}
              ${pageDates.map(d => {
-                 const [y, m, day] = d.split('-')
-                 const isJeudi = new Date(y, m - 1, day).getDay() === 4
-                 const cellStyle = (type === 'cognin' && isJeudi) ? 'style="color:#2196F3; font-weight:bold;"' : ''
-                 const val = row.dates[d]
-                 // Affiche '-' si pas de valeur (pour Cognin surtout) ou 0 pour affichage standard
-                 const txt = (val !== undefined && val !== null) ? val : (type === 'cognin' ? '-' : 0)
-                 return `<td ${cellStyle}>${txt}</td>`
-             }).join('')}
+    const [y, m, day] = d.split('-')
+    const isJeudi = new Date(y, m - 1, day).getDay() === 4
+    const cellStyle = (type === 'cognin' && isJeudi) ? 'style="color:#2196F3; font-weight:bold;"' : ''
+    const val = row.dates[d]
+    // Affiche '-' si pas de valeur (pour Cognin surtout) ou 0 pour affichage standard
+    const txt = (val !== undefined && val !== null) ? val : (type === 'cognin' ? '-' : 0)
+    return `<td ${cellStyle}>${txt}</td>`
+  }).join('')}
            </tr>`
       })
       tbodyHtml += '</tbody>'
@@ -6989,8 +6411,8 @@ async function exportRecapTournoiPDF (date) {
            <th class="col-total" style="color:#ffb300">Total</th>
            <th class="col-gain">Gain</th>
            ${mancheHeaders
-             .map((h) => `<th class="col-manche">${h}</th>`)
-             .join('')}
+    .map((h) => `<th class="col-manche">${h}</th>`)
+    .join('')}
         </tr>
       </thead>
     `
@@ -6998,8 +6420,8 @@ async function exportRecapTournoiPDF (date) {
   const tbody = `
       <tbody>
         ${rows
-          .map(
-            (r, i) => `
+    .map(
+      (r, i) => `
             <tr>
                 <td class="col-rang">${i + 1}</td>
                 <td class="col-joueur">${r.name}</td>
@@ -7009,16 +6431,16 @@ async function exportRecapTournoiPDF (date) {
                 <td class="col-total" style="color:#ffb300;"><strong>${r.total}</strong></td>
                 <td class="col-gain">${r.gain}</td>
                 ${Array.from(
-                  { length: maxLen },
-                  (_, idx) =>
-                    `<td class="col-manche">${
-                      r.manches[idx] !== undefined ? r.manches[idx] : ''
-                    }</td>`
-                ).join('')}
+    { length: maxLen },
+    (_, idx) =>
+      `<td class="col-manche">${
+        r.manches[idx] !== undefined ? r.manches[idx] : ''
+      }</td>`
+  ).join('')}
             </tr>
         `
-          )
-          .join('')}
+    )
+    .join('')}
       </tbody>
     `
 
@@ -7236,31 +6658,31 @@ async function renderRecap () {
                         <td class="col-prime" style="color:#2196F3; font-weight:bold;">${row.ptsCognin}</td>
                         <td class="col-total" style="color:#ffb300;"><strong>${row.totalGeneral}</strong></td>
                         <td class="col-gain">${(() => {
-                    const val = (recapPlaces && recapPlaces[row.rangInitial - 1] !== undefined) ? recapPlaces[row.rangInitial - 1] : ''
-                    // Normalize name for robust comparisons
-                    const normName = normalizeNom(row.nom)
+    const val = (recapPlaces && recapPlaces[row.rangInitial - 1] !== undefined) ? recapPlaces[row.rangInitial - 1] : ''
+    // Normalize name for robust comparisons
+    const normName = normalizeNom(row.nom)
 
-                    // 1) check persisted rewards for this tour (sum any 'lucky' amounts for this player)
-                    let persistedLuckyAmount = 0
-                    if (tour.rewards && Array.isArray(tour.rewards)) {
-                      for (const r of tour.rewards) {
-                        if (!r || !r.name) continue
-                        if (String(r.type || '').toLowerCase() === 'lucky' && normalizeNom(r.name) === normName) {
-                          persistedLuckyAmount += Number(r.amount || 0)
-                        }
-                      }
-                    }
+    // 1) check persisted rewards for this tour (sum any 'lucky' amounts for this player)
+    let persistedLuckyAmount = 0
+    if (tour.rewards && Array.isArray(tour.rewards)) {
+      for (const r of tour.rewards) {
+        if (!r || !r.name) continue
+        if (String(r.type || '').toLowerCase() === 'lucky' && normalizeNom(r.name) === normName) {
+          persistedLuckyAmount += Number(r.amount || 0)
+        }
+      }
+    }
 
-                    // 2) fallback to in-memory state
-                    const luckyInMem = (luckyWinnerByDate[date] && normalizeNom(luckyWinnerByDate[date]) === normName)
-                    const rewardedInMem = (rewardedPlayersByDate[date] || new Set())
-                    const rewardedInMemHas = Array.from(rewardedInMem).some(n => normalizeNom(n) === normName)
+    // 2) fallback to in-memory state
+    const luckyInMem = (luckyWinnerByDate[date] && normalizeNom(luckyWinnerByDate[date]) === normName)
+    const rewardedInMem = (rewardedPlayersByDate[date] || new Set())
+    const rewardedInMemHas = Array.from(rewardedInMem).some(n => normalizeNom(n) === normName)
 
-                    if (persistedLuckyAmount > 0) return `<span class="gain-lucky">${persistedLuckyAmount}€</span>`
-                    if (luckyInMem) return `<span class="gain-lucky">2.5€</span>`
-                    if (rewardedInMemHas) return `<span class="gain-rewarded">2.5€</span>`
-                    return val ? `<span class="gain-regular">${val}€</span>` : ''
-                  })()}</td>
+    if (persistedLuckyAmount > 0) return `<span class="gain-lucky">${persistedLuckyAmount}€</span>`
+    if (luckyInMem) return `<span class="gain-lucky">2.5€</span>`
+    if (rewardedInMemHas) return `<span class="gain-rewarded">2.5€</span>`
+    return val ? `<span class="gain-regular">${val}€</span>` : ''
+  })()}</td>
                         ${Array.from({ length: nbManches }, (_, i) => `<td class="col-manche">${row.manches[i] !== undefined ? row.manches[i] : ''}</td>`).join('')}
 
                      </tr>
@@ -7467,13 +6889,13 @@ async function renderCognin () {
 
   // 6. Render Headers (Dates)
   theadDates.innerHTML = `<tr>${allDates.map(d => {
-      // Détection Jeudi pour couleur
-      const [y, m, day] = d.split('-')
-      const dateObj = new Date(Number(y), Number(m) - 1, Number(day))
-      const isJeudi = dateObj.getDay() === 4
-      const colorStyle = isJeudi ? 'color: #2196F3;' : '' // Bleu pour les jeudis
+    // Détection Jeudi pour couleur
+    const [y, m, day] = d.split('-')
+    const dateObj = new Date(Number(y), Number(m) - 1, Number(day))
+    const isJeudi = dateObj.getDay() === 4
+    const colorStyle = isJeudi ? 'color: #2196F3;' : '' // Bleu pour les jeudis
 
-      return `<th>
+    return `<th>
         <div class="header-date-cell">
          <span class="sort-header" data-sort="${d}" style="${colorStyle} cursor:pointer">${formatDateShort(d).replace(' ', '<br>')}${getSortMark(d)}</span>
          <button class="btn-trash btn-del-date" data-date="${d}" title="Supprimer cette date">🗑︎</button>
@@ -7514,14 +6936,14 @@ async function renderCognin () {
   tbodyDates.innerHTML = resultRows.map(row => `
     <tr>
         ${allDates.map(d => {
-            const [y, m, day] = d.split('-')
-            const dateObj = new Date(Number(y), Number(m) - 1, Number(day))
-            const isJeudi = dateObj.getDay() === 4
-            const tdStyle = isJeudi ? 'style="color: #2196F3; font-weight:bold;"' : ''
+    const [y, m, day] = d.split('-')
+    const dateObj = new Date(Number(y), Number(m) - 1, Number(day))
+    const isJeudi = dateObj.getDay() === 4
+    const tdStyle = isJeudi ? 'style="color: #2196F3; font-weight:bold;"' : ''
 
-            const pts = row.byDate[d]
-            return `<td ${tdStyle}>${pts !== undefined ? pts : '-'}</td>`
-        }).join('')}
+    const pts = row.byDate[d]
+    return `<td ${tdStyle}>${pts !== undefined ? pts : '-'}</td>`
+  }).join('')}
     </tr>
   `).join('')
 
@@ -7705,8 +7127,6 @@ btnFinTournoi.addEventListener('click', async () => {
   }
   try {
     // Avant d'enregistrer, calculer et afficher les redistributions pour les joueurs (hors MORT)
-    const activeRows = scoresSoiree.filter(row => !String(row[0]).toUpperCase().includes('MORT'))
-    const nbActifs = activeRows.length
 
     // Redistribution feature removed — no redistribution computation or application (JSON retained).
 
@@ -7765,19 +7185,17 @@ btnFinTournoi.addEventListener('click', async () => {
     recap.push(newEntry)
     await setRecap(recap)
 
-    const dates = recap.map((t) => t.date).sort()
-
     // Use helper to build classement robustly (merge recap + ancienClassement)
     try {
-        // rebuild using helper to ensure columns match and avoid stray errors
-        const ancienClassement = await getClassement()
-        const nouveauClassement = buildClassementFromRecap(recap, ancienClassement)
-        await setClassement(nouveauClassement)
-      } catch (err) {
-        console.warn('Failed to rebuild classement from recap — fallback to persisted', err)
-        const ancienClassement = await getClassement()
-        await setClassement(ancienClassement)
-      }
+      // rebuild using helper to ensure columns match and avoid stray errors
+      const ancienClassement = await getClassement()
+      const nouveauClassement = buildClassementFromRecap(recap, ancienClassement)
+      await setClassement(nouveauClassement)
+    } catch (err) {
+      console.warn('Failed to rebuild classement from recap — fallback to persisted', err)
+      const ancienClassement = await getClassement()
+      await setClassement(ancienClassement)
+    }
     await renderRecap()
     await renderClassement()
     await renderCognin()
@@ -7787,11 +7205,7 @@ btnFinTournoi.addEventListener('click', async () => {
 
     // Ne pas effacer automatiquement la feuille de soirée : conserver les scores et l'affichage
     // Ré-appeler renderFeuilleSoiree pour s'assurer que la colonne 'Gain' est affichée avec les valeurs appliquées
-    // Mark this date as just finished so Feuille will display gains immediately
-    try { justFinishedTournamentDate = date } catch (_e) {}
     await renderFeuilleSoiree()
-    // Clear temporary flag
-    try { justFinishedTournamentDate = null } catch (_e) {}
 
     // Réinitialiser le mode de jeu au mode par défaut
     try { setMode('normal') } catch (_e) { /* ignore */ }
@@ -7811,7 +7225,6 @@ btnFinTournoi.addEventListener('click', async () => {
     showAlert(e.message)
   }
 });
-
 
 rotationTools = initRotationTools({
   get: () => dernierDictRotations,
