@@ -10,6 +10,7 @@ function createWindow () {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    icon: path.join(__dirname, 'frontend', 'build', 'tournoi-512.png'),
     backgroundColor: '#121212', // Fond sombre pour éviter le flash blanc
     show: false, // Masquer la fenêtre tant qu'elle n'est pas prête
     webPreferences: {
