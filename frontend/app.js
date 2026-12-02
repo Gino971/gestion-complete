@@ -1,3 +1,4 @@
+import { trackingPlan } from './lib/tracking-plan.js'
 import { selectRestoreData } from './lib/backup-utils.js'
 import { initRotationTools } from './rotation-tools/ui.js'
 let rotationTools
@@ -70,7 +71,7 @@ import * as dialogsApi from './lib/dialogs.js?v=30'
 import { initComposition } from './lib/composition.js?v=30'
 
 // Version badge
-const APP_VERSION = '1.1.1'
+const APP_VERSION = '1.1.2'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -7815,15 +7816,12 @@ btnFinTournoi.addEventListener('click', async () => {
 rotationTools = initRotationTools({
   get: () => dernierDictRotations,
   serpentinRound: () => getSerpentinEnabled() ? Number(nbPartiesInput.value) : null,
-  visible: () => {
-    if (!dernierDictRotations) return null
-    const keys = Object.keys(dernierDictRotations), current = Math.max(0, selectRotation?.selectedIndex || 0)
-    const serpentin = getSerpentinEnabled(), excluded = getMode() === 'exclu'
-    return Object.fromEntries(keys.map((key,i) => {
-      const available = excluded ? (i === current || (i < current && hasValidatedMancheSnapshot(key,i))) : (!serpentin || i < keys.length - 1 || hasValidatedMancheSnapshot(keys[i-1], i-1))
-      return [key, available ? dernierDictRotations[key] : []]
-    }))
-  },
+  visible: () => trackingPlan(dernierDictRotations, {
+    serpentinRound: getSerpentinEnabled() ? Number(nbPartiesInput.value) : null,
+    excluded: getMode() === 'exclu',
+    current: Math.max(0, selectRotation?.selectedIndex || 0),
+    validated: hasValidatedMancheSnapshot
+  }),
   set: value => { dernierDictRotations = value },
   mode: getMode,
   context: () => JSON.stringify([getMode(), loadTirage()]),

@@ -1,5 +1,6 @@
-Gestion complète 1.1.1
+Gestion complète 1.1.2
 
+- Correction des fiches de suivi : avec 12 joueurs et 3 manches dont serpentin, la manche 2 affiche ses places ; seule la manche 3 attend le calcul du serpentin.
 - Choix entre une sauvegarde générale et la liste des joueurs seule.
 - Restauration générale ou restauration de la liste des joueurs, sans modifier les scores ni le tournoi en cours.
 - Extraction des joueurs depuis les anciennes sauvegardes complètes et import des anciennes listes JSON.
