@@ -27,7 +27,11 @@ async function isBackendAvailable () {
   if (_backendAvailable !== null) return _backendAvailable
   try {
     const r = await fetch('/api/ping', { method: 'GET', signal: AbortSignal.timeout(2000) })
-    _backendAvailable = r.ok
+    // Static hosts may return index.html with HTTP 200 for unknown API routes.
+    // Only the real FastAPI health response enables server persistence.
+    const isJson = (r.headers.get('content-type') || '').toLowerCase().includes('application/json')
+    const health = r.ok && isJson ? await r.json() : null
+    _backendAvailable = health?.message === 'pong'
   } catch {
     _backendAvailable = false
   }

@@ -27,7 +27,7 @@ app.whenReady().then(async()=>{
     await new Promise(resolve=>setTimeout(resolve,1500))
     const result=await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,message)=>{if(!ok)throw new Error(message)}
-      const app=await import('./app.js?v=1.1.0'), api=await import('./api.js'), engine=await import('./rotations.js')
+      const app=await import('./app.js?v=1.1.1'), api=await import('./api.js'), engine=await import('./rotations.js')
       const core=await import('./rotation-tools/core.js')
       const names=Array.from({length:14},(_,i)=>'Joueur '+(i+1)),players=names.map((nom,i)=>({nom,numero:i+1}))
       await api.saveJoueursTournoi(names);api.saveTirage(players);localStorage.setItem('tarot_mode','tables56')
@@ -141,10 +141,10 @@ app.whenReady().then(async()=>{
     await new Promise(resolve=>setTimeout(resolve,300));const screenshot=await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-arbitrage-test.png',screenshot.toPNG())
     await win.webContents.reload()
     await new Promise(resolve=>setTimeout(resolve,1800))
-    const restored=await win.webContents.executeJavaScript(`(async()=>{const app=await import('./app.js?v=1.1.0');const core=await import('./rotation-tools/core.js');return core.signature(app.dernierDictRotations)})()`)
+    const restored=await win.webContents.executeJavaScript(`(async()=>{const app=await import('./app.js?v=1.1.1');const core=await import('./rotation-tools/core.js');return core.signature(app.dernierDictRotations)})()`)
     if(restored!==result.after)throw new Error('History not restored after reload')
     // Save and restore through the application's real backup controls.
-    await win.webContents.executeJavaScript(`document.getElementById('btn-sauvegarde').click()`)
+    await win.webContents.executeJavaScript(`document.getElementById('btn-sauvegarde').click();document.querySelector('#custom-dialog-buttons button').click()`)
     await new Promise(resolve=>setTimeout(resolve,300))
     const backup=data.get('lastBackup')
     if(!backup || !JSON.parse(backup).rotationTools?.history?.current)throw new Error('Rotation history not included in backup')
@@ -153,7 +153,7 @@ app.whenReady().then(async()=>{
       const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(backup)}],'backup.json',{type:'application/json'}))
       const input=document.getElementById('input-backup-file');input.files=transfer.files;input.dispatchEvent(new Event('change'))
       await new Promise(r=>setTimeout(r,700))
-      const app=await import('./app.js?v=1.1.0'),core=await import('./rotation-tools/core.js')
+      const app=await import('./app.js?v=1.1.1'),core=await import('./rotation-tools/core.js')
       return core.signature(app.dernierDictRotations)
     })()`)
     if(restoreResult!==result.after)throw new Error('Backup restore changed the edited plan')
@@ -161,7 +161,7 @@ app.whenReady().then(async()=>{
     // even if only its first round is validated. Serpentin is excluded.
     await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
-      const app=await import('./app.js?v=1.1.0'),api=await import('./api.js'),engine=await import('./rotations.js')
+      const app=await import('./app.js?v=1.1.1'),api=await import('./api.js'),engine=await import('./rotations.js')
       const players=Array.from({length:8},(_,i)=>({nom:'Test '+(i+1),numero:i+1}))
       api.saveTirage(players);localStorage.setItem('tarot_mode','normal')
       const plan=engine.calculRotationsRainbow(players,2)
@@ -196,7 +196,7 @@ app.whenReady().then(async()=>{
       fields[0].value='Nord test 12';fields[1].value='Nord test 1'
       document.getElementById('rt-north-form').dispatchEvent(new Event('submit',{cancelable:true}))
       await new Promise(r=>setTimeout(r,700))
-      const app=await import('./app.js?v=1.1.0')
+      const app=await import('./app.js?v=1.1.1')
       const first=Object.values(app.dernierDictRotations)[0]
       assert(first[0].joueurs[0].nom==='Nord test 12','first North assignment lost')
       assert(first[1].joueurs[0].nom==='Nord test 1','second North assignment lost')

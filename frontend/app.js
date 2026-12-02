@@ -1,3 +1,4 @@
+import { selectRestoreData } from './lib/backup-utils.js'
 import { initRotationTools } from './rotation-tools/ui.js'
 let rotationTools
 let rotationScoresReady
@@ -48,7 +49,7 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=30'
+} from './api.js?v=31'
 
 import { getPlacesFromDefaults, countActivePlayersFromNames } from './redistrib-helper.js?v=30'
 import { computeEligible } from './lucky-utils.js?v=30'
@@ -69,7 +70,7 @@ import * as dialogsApi from './lib/dialogs.js?v=30'
 import { initComposition } from './lib/composition.js?v=30'
 
 // Version badge
-const APP_VERSION = '1.1.0'
+const APP_VERSION = '1.1.1'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -1216,6 +1217,24 @@ const btnRestaurationNav = document.getElementById('btn-restauration')
 const modalBackup = document.getElementById('modal-backup')
 const listBackupsContainer = document.getElementById('list-backups-container')
 const btnCloseModalBackup = document.getElementById('btn-close-modal-backup')
+let restoreScope = 'general'
+
+async function chooseBackupScope (restoring = false) {
+  const choice = await _showCustomDialog(restoring
+    ? 'Que souhaitez-vous restaurer ?\n\nLa liste des joueurs seule remplace uniquement la liste générale. Les scores et le tournoi en cours sont conservés.'
+    : 'Que souhaitez-vous sauvegarder ?\n\nLa sauvegarde générale comprend les joueurs, les résultats, le tournoi et ses réglages.', [
+    { label: restoring ? 'Restauration générale' : 'Sauvegarde générale', cls: 'custom-dialog-btn-primary' },
+    { label: 'Liste des joueurs', cls: 'custom-dialog-btn-primary' },
+    { label: 'Annuler', cls: 'custom-dialog-btn-secondary' }
+  ])
+  return choice === 0 ? 'general' : choice === 1 ? 'players' : null
+}
+
+function restoreWarning () {
+  return restoreScope === 'players'
+    ? 'Cela remplacera uniquement la liste générale des joueurs. Les scores et le tournoi en cours seront conservés.'
+    : 'Cela REMPLACERA les données actuelles de la sauvegarde générale.'
+}
 
 async function openRestoreModal () {
   let backups = []
@@ -1281,7 +1300,7 @@ async function openRestoreModal () {
 }
 
 async function performRestoreFromFile (filename) {
-  if (!await askConfirm(`Restaurer la sauvegarde "${filename}" ?\n\nCela REMPLACERA les données actuelles.`)) return
+  if (!await askConfirm(`Restaurer la sauvegarde "${filename}" ?\n\n${restoreWarning()}`)) return
 
   try {
     let json
@@ -1291,13 +1310,19 @@ async function performRestoreFromFile (filename) {
       const res = await fetch(`/api/backups/${encodeURIComponent(filename)}`)
       json = await res.json()
     }
-    await applyRestore(json)
+    await applyRestore(json, restoreScope)
     modalBackup.classList.add('hidden')
   } catch (e) {
     console.error(e)
     showAlert('Erreur restauration: ' + e.message)
   }
 }
+
+document.getElementById('btn-import-backup-file')?.addEventListener('click', () => {
+  modalBackup.classList.add('hidden')
+  inputBackupFile.value = ''
+  inputBackupFile.click()
+})
 
 if (btnCloseModalBackup) {
   btnCloseModalBackup.addEventListener('click', () => {
@@ -1307,12 +1332,16 @@ if (btnCloseModalBackup) {
 
 if (btnSauvegardeNav) {
   btnSauvegardeNav.addEventListener('click', async () => {
-    await exportBackupJSON()
+    const scope = await chooseBackupScope()
+    if (scope) await exportBackupJSON(scope)
   })
 }
 
 if (btnRestaurationNav) {
-  btnRestaurationNav.addEventListener('click', () => {
+  btnRestaurationNav.addEventListener('click', async () => {
+    const scope = await chooseBackupScope(true)
+    if (!scope) return
+    restoreScope = scope
     openRestoreModal()
   })
 }
@@ -6316,19 +6345,18 @@ const btnEffacerCognin = document.getElementById('btn-effacer-cognin')
 const btnExportPdfCognin = document.getElementById('btn-export-pdf-cognin')
 
 // === FONCTION SAUVEGARDE GLOBALE (Recap + Classement + Joueurs) ===
-async function exportBackupJSON () {
+async function exportBackupJSON (scope = 'general') {
   try {
-    const recap = await getRecap()
-    const classement = await getClassement()
     const joueurs = await loadListeJoueurs()
-    const joueursTournoi = await loadJoueursTournoi()
-
-    const backupData = {
+    const backupData = scope === 'players' ? {
+      backupType: 'players', dateExport: new Date().toISOString(), joueurs
+    } : {
       dateExport: new Date().toISOString(),
-      recap,
-      classement,
+      backupType: 'general',
+      recap: await getRecap(),
+      classement: await getClassement(),
       joueurs,
-      joueursTournoi,
+      joueursTournoi: await loadJoueursTournoi(),
       rotationTools: {
         ...await rotationTools.export(),
         tournament: {
@@ -6350,7 +6378,7 @@ async function exportBackupJSON () {
     const min = String(now.getMinutes()).padStart(2, '0')
 
     const jsonStr = JSON.stringify(backupData, null, 2)
-    const filename = `sauvegarde_tarot_${jj}-${mm}-${aaaa}_${hh}h${min}.json`
+    const filename = `${scope === 'players' ? 'liste_joueurs' : 'sauvegarde_tarot'}_${jj}-${mm}-${aaaa}_${hh}h${min}.json`
 
     // Sauvegarde automatique via Electron
     if (window.electronAPI && window.electronAPI.saveBackup) {
@@ -6477,8 +6505,8 @@ if (inputBackupFile) {
       try {
         const json = JSON.parse(evt.target.result)
 
-        if (await askConfirm(`Restaurer les données depuis la sauvegarde du ${json.dateExport ? new Date(json.dateExport).toLocaleDateString() : '???'} ?\n\nCela REMPLACERA les données actuelles.`)) {
-          await applyRestore(json)
+        if (await askConfirm(`Restaurer les données depuis la sauvegarde du ${json.dateExport ? new Date(json.dateExport).toLocaleDateString() : 'date inconnue'} ?\n\n${restoreWarning()}`)) {
+          await applyRestore(json, restoreScope)
         }
       } catch (err) {
         console.error(err)
@@ -6491,7 +6519,14 @@ if (inputBackupFile) {
   })
 }
 
-async function applyRestore (json) {
+async function applyRestore (json, scope = 'general') {
+  json = selectRestoreData(json, scope)
+  if (scope === 'players') {
+    await saveListeJoueurs(json.joueurs)
+    await renderListeGenerale()
+    showConfirmation()
+    return
+  }
   // Validation basique (on assouplit pour accepter les autres formats de sauvegarde)
   if (!json.recap && !json.classement && !json.joueurs) {
     throw new Error('Format de fichier invalide (clés manquantes).')

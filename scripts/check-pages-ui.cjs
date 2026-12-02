@@ -2,11 +2,14 @@ const {app,BrowserWindow}=require('electron')
 require('../display-runtime.cjs').configureDisplay(app)
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'gestion-pages-test-')))
-const root=path.resolve('dist-web'),prefix='/gestion-complete/',missing=[]
+const root=path.resolve(process.env.GESTION_WEB_ROOT || 'dist-web'),prefix='/gestion-complete/',missing=[]
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'}
 const server=http.createServer((request,response)=>{
   const url=new URL(request.url,'http://localhost')
-  if(!url.pathname.startsWith(prefix)){response.writeHead(404,{'Content-Type':'application/json'});response.end('{}');return}
+  if(!url.pathname.startsWith(prefix)){
+    if(process.env.GESTION_STATIC_FALLBACK==='1'){response.writeHead(200,{'Content-Type':'text/html'});response.end(fs.readFileSync(path.join(root,'index.html')));return}
+    response.writeHead(404,{'Content-Type':'application/json'});response.end('{}');return
+  }
   const relative=decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html',file=path.resolve(root,relative)
   if(!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()){missing.push(relative);response.writeHead(404);response.end();return}
   response.writeHead(200,{'Content-Type':types[path.extname(file)] || 'application/octet-stream'});fs.createReadStream(file).pipe(response)
@@ -21,19 +24,53 @@ app.whenReady().then(async()=>{
     const base=`http://127.0.0.1:${server.address().port}${prefix}`
     await win.loadURL(base);await new Promise(r=>setTimeout(r,1500))
     await win.webContents.executeJavaScript(`(async()=>{
-      const api=await import('./api.js'),players=Array.from({length:14},(_,i)=>'Test '+(i+1))
+      const api=await import('./api.js?v=31'),players=Array.from({length:14},(_,i)=>'Test '+(i+1))
       const transfer=new DataTransfer()
       transfer.items.add(new File([JSON.stringify({joueurs:players,joueursTournoi:players,recap:[],classement:[]})],'fixture.json',{type:'application/json'}))
       const input=document.getElementById('input-backup-file');input.files=transfer.files;input.dispatchEvent(new Event('change'))
       await new Promise(r=>setTimeout(r,150));document.querySelector('#custom-dialog-buttons button').click()
       await new Promise(r=>setTimeout(r,500))
+      const assert=(ok,text)=>{if(!ok)throw new Error(text)}
+      const blobs=[],createObjectURL=URL.createObjectURL.bind(URL)
+      URL.createObjectURL=blob=>{if(blob.type==='application/json')blobs.push(blob);return createObjectURL(blob)}
+      const choose=index=>document.querySelectorAll('#custom-dialog-buttons button')[index].click()
+      document.getElementById('btn-sauvegarde').click();choose(2)
+      await new Promise(r=>setTimeout(r,50));assert(blobs.length===0,'cancel produced a backup')
+      document.getElementById('btn-sauvegarde').click();choose(1)
+      await new Promise(r=>setTimeout(r,400))
+      const exportedPlayers=JSON.parse(await blobs[0].text())
+      assert(exportedPlayers.backupType==='players','player export type missing')
+      assert(exportedPlayers.joueurs.length===14,'player export roster missing')
+      assert(!('recap' in exportedPlayers) && !('joueursTournoi' in exportedPlayers) && !('rotationTools' in exportedPlayers),'player export leaked tournament data')
+      await new Promise(r=>setTimeout(r,1300))
+      document.getElementById('btn-sauvegarde').click();choose(0)
+      await new Promise(r=>setTimeout(r,400))
+      const exportedFull=JSON.parse(await blobs[1].text())
+      assert(exportedFull.backupType==='general' && exportedFull.rotationTools && exportedFull.joueursTournoi.length===14,'general export is incomplete')
+      await new Promise(r=>setTimeout(r,1300))
+      const before=JSON.stringify([await api.getRecap(),await api.getClassement(),await api.loadJoueursTournoi(),await api.getScoresTournoi(),localStorage.getItem('validated_manches_data')])
+      input.click=()=>{} // The test supplies a File instead of opening the system picker.
+      document.getElementById('btn-restauration').click();choose(1)
+      await new Promise(r=>setTimeout(r,200))
+      const selective=new DataTransfer()
+      selective.items.add(new File([JSON.stringify({joueurs:['Import seul'],joueursTournoi:[],recap:[{wrong:true}],classement:[],rotationTools:{}})],'ancien.json',{type:'application/json'}))
+      input.files=selective.files;input.dispatchEvent(new Event('change'))
+      await new Promise(r=>setTimeout(r,100))
+      assert(document.getElementById('custom-dialog-message').textContent.includes('uniquement la liste générale'),'wrong restore warning')
+      choose(0);await new Promise(r=>setTimeout(r,400))
+      assert(JSON.stringify(await api.loadListeJoueurs())===JSON.stringify(['Import seul']),'selective restore did not replace roster')
+      assert(JSON.stringify([await api.getRecap(),await api.getClassement(),await api.loadJoueursTournoi(),await api.getScoresTournoi(),localStorage.getItem('validated_manches_data')])===before,'selective restore changed tournament data')
+      await api.saveListeJoueurs(players)
+      document.getElementById('btn-restauration').click();choose(0)
+      await new Promise(r=>setTimeout(r,200))
+      URL.createObjectURL=createObjectURL
       api.saveTirage(players.map((nom,i)=>({nom,numero:i+1})));localStorage.setItem('tarot_mode','tables56')
     })()`)
     win.webContents.reload();await new Promise(r=>setTimeout(r,1500))
     await win.webContents.executeJavaScript(`(async()=>{
       const assert=(ok,text)=>{if(!ok)throw new Error(text)}
       assert(!window.electronAPI,'desktop API leaked into browser')
-      const app=await import('./app.js?v=1.1.0'),api=await import('./api.js')
+      const app=await import('./app.js?v=1.1.1'),api=await import('./api.js?v=31')
       assert((await api.loadJoueursTournoi()).length===14,'browser persistence failed')
       await app.updateRotationsDisplay()
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
@@ -54,9 +91,10 @@ app.whenReady().then(async()=>{
       assert(parsed.pages.length===2,'browser TXT import failed')
       const pdf=await library.extractDocument(new File([await (await fetch(url)).arrayBuffer()],'fiches.pdf'))
       assert(pdf.pages.length>0,'browser PDF import failed')
-      document.getElementById('btn-sauvegarde').click();await new Promise(r=>setTimeout(r,500))
+      document.getElementById('btn-sauvegarde').click();document.querySelector('#custom-dialog-buttons button').click();await new Promise(r=>setTimeout(r,500))
 
     })()`)
+    if(!downloaded.some(name=>/^liste_joueurs_.*\.json$/.test(name)))throw new Error('Player-only download missing')
     if(!downloaded.some(name=>/^sauvegarde_tarot_.*\.json$/.test(name)))throw new Error('Browser backup download missing')
     if(missing.length)throw new Error('Missing published assets: '+missing.join(', '))
     if(errors.length)throw new Error(errors.join('\n'))
