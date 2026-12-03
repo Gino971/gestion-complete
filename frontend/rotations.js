@@ -21,6 +21,15 @@ export function getMovementInfo (nbTables) {
   if (nbTables === 3) label = 'Mouvement Howell FFT – 3 tables'
   if (nbTables === 4) label = 'Mouvement Howell FFT – 4 tables'
 
+  // Howell uses a per-round placement schema, not the constant shifts below.
+  if (nbTables === 3 || nbTables === 4) {
+    return {
+      label,
+      comment: 'Placements définis pour chaque manche : suivre les places indiquées dans le plan.',
+      maxManches: null
+    }
+  }
+
   // Base movements and exceptions per your rules
   const baseMap = {
     6: { base: 'N fixe, S +1, E +2, O -1', maxManches: 5 },

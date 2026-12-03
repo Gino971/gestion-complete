@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculRotationsRainbow } from '../frontend/rotations.js'
+import { calculRotationsRainbow, getMovementInfo } from '../frontend/rotations.js'
 import { optimizePlan, exchange, encounters, itinerary, constrainNorth, clone, signature } from '../frontend/rotation-tools/core.js'
 import { createTrackingSheetsPdf } from '../frontend/rotation-tools/print-pdf.js'
 import { PDFDocument } from '../frontend/rotation-tools/vendor/pdf-lib.esm.min.js'
@@ -87,4 +87,16 @@ test('exclude serpentin only once it is present, preserving all scheduled regula
   const withSerpentin = { ...plan, 'Rotation 3': clone(plan['Manche 1']) }
   assert.deepEqual(encounters(encounterPlan(withSerpentin, 3)).totals, [0, 6])
   assert.equal(Object.keys(encounterPlan(withSerpentin)).length, 3)
+})
+
+test('Howell header does not promise constant shifts or fixed North seats', () => {
+  for (const count of [12, 16]) {
+    const plan = calculRotationsRainbow(players(count), 5)
+    validate(plan, count)
+    const info = getMovementInfo(count / 4)
+    assert.match(info.label, /Howell/)
+    assert.match(info.comment, /chaque manche/)
+    assert.doesNotMatch(info.comment, /fixe|[+−-]\d/)
+  }
+  assert.match(getMovementInfo(6).comment, /S \+1/)
 })

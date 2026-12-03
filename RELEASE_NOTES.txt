@@ -1,14 +1,8 @@
-Gestion complète 1.1.5 — nettoyage et maintenance
+Gestion complète 1.1.6
 
-- Le gagnant du tirage chanceux reste affiché après navigation ; un nouveau tirage remplace le résultat précédent.
-- Icône sans bord blanc, avec coins transparents pour le Dock du Mac.
-- Séparation des sauvegardes/restaurations, des placements validés et des boîtes de dialogue.
-- Suppression du code mort, des imports inutilisés et des anciens points d’entrée redondants.
-- Mise en forme harmonisée ; la structure JavaScript a été comparée avant/après formatage.
-- Contrôle automatique des références et variables avant publication.
-- Tests supplémentaires sur les anciennes clés de stockage et les tirages avec morts.
-- Formats de sauvegarde, stockage utilisateur et règles du tournoi conservés.
-- Point de retour : sauvegarde-stable-1.1.4 et installateurs 1.1.4 conservés.
+- Corrige le détail des mouvements Howell à 3 et 4 tables : les placements sont définis manche par manche, sans décalage constant annoncé à tort.
+- Présente le détail sous le titre du plan pour améliorer sa lisibilité.
+- Les placements et les scores ne sont pas modifiés.
+- Conserve le nettoyage, l’icône sans bord blanc et la correction du tirage chanceux.
 
 Téléchargements : Mac Intel, Mac Apple Silicon et Windows 64 bits.
-Les données restent sur l’appareil ; utilisez Sauvegarde/Restauration pour les conserver.

@@ -1,6 +1,6 @@
 {
   "name": "gestion-tournoi-tarot",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Gestion complète des tournois de tarot",
   "type": "module",
   "main": "main.cjs",

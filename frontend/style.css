@@ -1653,23 +1653,22 @@ th, td {
   --soiree-name-col: 80px; /* default */
 }
 
-/* Movement label + inline comment */
+/* Movement name and its explanation remain readable on separate lines. */
 .movement-label {
   font-weight: 600;
   color: #fff;
   margin-right: 6px;
 }
 .movement-comment {
-  display: inline-block;
-  margin-left: 2px;
-  vertical-align: middle;
+  display: block;
+  margin-top: 0.35rem;
   color: #bdbdbd;
-  font-size: 0.85rem; /* smaller font */
-  line-height: 1.1;
+  font-size: 0.9rem;
+  line-height: 1.4;
   max-width: 62ch;
-  vertical-align: middle;
-  white-space: normal; /* allow wrapping if too long */
+  white-space: normal;
 }
+
 
 #table-soiree th,
 #table-soiree td,
