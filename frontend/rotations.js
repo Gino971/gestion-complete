@@ -126,8 +126,8 @@ export function calculRotationsRainbow (tirage, nbParties, modeExclu = false) {
     // 3 + 4
     tableSizes = [3, 4]
   } else if (nbJoueurs === 11) {
-    // 5 + 6
-    tableSizes = [5, 6]
+    // Répartition sans table au-delà de cinq joueurs.
+    tableSizes = [3, 4, 4]
   } else {
     // Cas général: tables de 4 et 5
     const reste = nbJoueurs % 4 // 0, 1, 2, 3

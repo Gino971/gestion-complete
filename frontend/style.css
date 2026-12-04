@@ -694,19 +694,22 @@ th, td {
   margin-bottom: 0.5rem;
 }
 
-/* Affichage inline de l'exclu à côté du numéro de manche */
+/* Keep the excluded player on the left and validation controls fixed on the right. */
 .rotation-exclu-inline {
   font-style: italic;
   color: #af2222;
   font-size: 0.9rem;
-  margin-left: 4rem !important; /* léger décalage à droite, forcer l'application */
-  display: inline-block;
-  vertical-align: middle;
 }
-.rotation-exclu-inline[data-below="true"] {
-  display: block;
-  margin-left: 0;
-  margin-top: 6px;
+#screen-feuille .score-entry-actions > select,
+#screen-feuille .score-entry-actions > button {
+  flex-shrink: 0;
+}
+#select-rotation-exclu {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rotation-exclu-inline strong { color: #fff; font-weight: 600; }
 
@@ -1314,13 +1317,7 @@ th, td {
   font-weight: bold;
 }
 
-.table-seat-exemption-2 {
-  top: 105%;
-  left: 70%;
-  transform: translateX(-50%);
-  color: var(--exemption-color, #fbbf24);
-  font-weight: bold;
-}
+
 
 /* Saisie mode: style localisé sans toucher au layout (évite superpositions) */
 /* (Reverted saisie-specific visual tweaks to avoid layout regressions) */
@@ -2598,4 +2595,28 @@ nav button.timer-nav-flash {
 /* On small windows the frozen score block would hide all date columns. */
 @media (max-width:600px) {
   #table-classement-fixe, #table-cognin-fixe { position:static; }
+}
+
+#five-player-extra-control { white-space: nowrap; }
+#five-player-extra { width: auto; font-size: .85rem; padding: .25rem; }
+/* Reserve the right-hand cells for round selection and validation. */
+#screen-feuille .score-entry-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+#screen-feuille .score-entry-actions > .spacer { display: none; }
+#select-rotation-exclu { grid-column: 1; grid-row: 1; }
+#five-player-extra-control { grid-column: 2; grid-row: 1; margin-right: 2rem; }
+#select-rotation { grid-column: 3; grid-row: 1; }
+#btn-validate-manche-header { grid-column: 4; grid-row: 1; }
+@media (max-width: 600px) {
+  #five-player-extra-control { grid-column: 1 / -1; grid-row: 2; justify-self: end; margin-right: 0; margin-top: .5rem; }
+}
+
+#btn-lucky-draw .lucky-cornicello {
+  width: 1.4em;
+  height: 1.7em;
+  vertical-align: middle;
+  margin-right: .25em;
+  flex-shrink: 0;
 }

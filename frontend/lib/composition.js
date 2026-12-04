@@ -58,7 +58,7 @@ export function initComposition (api) {
 
   // Retourne un tableau des tailles de table (4 ou 5) pour `totalPlayers`.
   // Cherche une combinaison exacte 4*n4 + 5*n5 == totalPlayers en minimisant
-  // le nombre total de tables, puis réduit le nombre de tables de 5.
+  // le nombre de tables de 5, comme le tirage automatique.
   function computeTableSizes (totalPlayers) {
     if (typeof totalPlayers !== 'number' || totalPlayers <= 0) return [4]
     const solutions = []
@@ -71,8 +71,8 @@ export function initComposition (api) {
       }
     }
     if (solutions.length > 0) {
-      // Choisir la solution avec le moins de tables, puis la moins de tables de 5
-      solutions.sort((a, b) => (a.total - b.total) || (a.n5 - b.n5))
+      // Même répartition que le tirage automatique : le moins de tables de 5.
+      solutions.sort((a, b) => (a.n5 - b.n5) || (a.total - b.total))
       const best = solutions[0]
       const sizes = []
       for (let i = 0; i < best.n4; i++) sizes.push(4)

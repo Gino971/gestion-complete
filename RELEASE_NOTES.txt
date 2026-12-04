@@ -1,8 +1,11 @@
-Gestion Tournoi Tarot 1.1.9
+Gestion Tournoi Tarot 1.1.10
 
-- Nouveau nom harmonisé dans l’application, les installateurs et les publications.
-- Dépôt GitHub : Gino971/gestion-tournoi-tarot.
-- Données, scores et réglages conservés grâce aux identifiants techniques inchangés.
-- Fonctionnalités et barème inchangés par rapport à la version 1.1.8.
+- Aide actualisée pour les joueurs, les répartitions, les scores, le serpentin, les gains et les sauvegardes.
+- Ajout de 0 à 3 parties aux tables à 5, commun à chaque manche, avec conservation du réglage.
+- Gains chanceux conservés après changement de date et enregistrés une seule fois.
+- Saisie : indication de l’exclu à gauche et validation stable à droite.
+- Navigation Tournoi / Plan réorganisée ; Minuteur après Rencontres.
+- Choix de répartition détaillant les nombres de tables à 3, 4 ou 5 ; ancien cas de table à 6 supprimé.
+- Mention Serpentin à la dernière manche et corne porte-bonheur napolitaine pour le tirage chanceux.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

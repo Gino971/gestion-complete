@@ -65,6 +65,15 @@ app.whenReady().then(async () => {
             }
           }
           inspect()
+          if(screen==='feuille'){
+            const label=document.getElementById('select-rotation-exclu'),button=document.getElementById('btn-validate-manche-header')
+            label.classList.add('hidden');const before=button.getBoundingClientRect()
+            label.innerHTML='Exclu : <strong>Joueur de test au nom long</strong>';label.classList.remove('hidden')
+            const after=button.getBoundingClientRect(),lr=label.getBoundingClientRect(),select=document.getElementById('select-rotation').getBoundingClientRect()
+            if(Math.abs(before.left-after.left)>1 || Math.abs(before.top-after.top)>1)issues.push('Validation button moved when excluded player appeared')
+            if(Math.abs(lr.left-root.querySelector('.score-entry-actions').getBoundingClientRect().left)>1 || lr.right>select.left || Math.abs(lr.top-select.top)>25)issues.push('Excluded player must stay on the left of the command row')
+            inspect();label.classList.add('hidden')
+          }
           if(screen==='arbitrage'){
             const query=document.getElementById('arb-query');query.value='poignee';query.dispatchEvent(new Event('input'))
             root.querySelector('.arb-result').click();await new Promise(r=>setTimeout(r,120));inspect()

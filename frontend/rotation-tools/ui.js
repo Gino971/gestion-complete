@@ -109,7 +109,7 @@ export function initRotationTools (api) {
       section.querySelectorAll('.table-card').forEach((card, tableIndex)=>{
         const table = Object.values(rotations)[round]?.[tableIndex]
         if (!table) return
-        const seats = ['.table-seat-north', '.table-seat-south', '.table-seat-east', '.table-seat-west', '.table-seat-exemption', '.table-seat-exemption-2']
+        const seats = ['.table-seat-north', '.table-seat-south', '.table-seat-east', '.table-seat-west', '.table-seat-exemption']
         table.joueurs.forEach((player, index)=>{
           const seat = card.querySelector(seats[index])
           if (!seat || isMort(player)) return

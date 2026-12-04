@@ -51,8 +51,19 @@ app.whenReady().then(async () => {
         assert(gain, 'Lucky result disappeared after visiting ' + screen)
         assert(gain.closest('tr').querySelector('.col-joueur').textContent.trim() === winner, 'Winner changed after navigation')
       }
+      for (const nextDate of ['2026-01-16', '2026-01-15']) {
+        date.value = nextDate; date.dispatchEvent(new Event('change')); await sleep(250)
+        const gain = document.querySelector('#tbody-soiree .gain-lucky')
+        assert(gain && gain.closest('tr').querySelector('.col-joueur').textContent.trim() === winner, 'Changing the save date lost the lucky reward')
+        nav('joueurs'); await sleep(100); nav('soiree'); await sleep(200)
+        assert(document.querySelectorAll('#tbody-soiree .gain-lucky').length === 1, 'Date change duplicated or lost the reward after navigation')
+      }
       await draw()
       assert(document.querySelectorAll('#tbody-soiree .gain-lucky, #tbody-soiree .gain-rewarded').length === 1, 'Redraw kept multiple lucky rewards')
+      date.value='2026-01-16';date.dispatchEvent(new Event('change'));await sleep(250)
+      document.getElementById('btn-fin-tournoi').click();await sleep(500)
+      const api=await import('./api.js'),saved=(await api.getRecap()).find(entry=>entry.date==='2026-01-16')
+      assert(saved && saved.rewards && saved.rewards.length===1 && saved.rewards[0].amount===2.5, 'Saving after a date change lost or duplicated the lucky gain')
       document.getElementById('btn-effacer-soiree').click(); await sleep(300)
       assert(!document.querySelector('#tbody-soiree .gain-lucky'), 'Clearing scores did not reset the lucky result')
     })()`)

@@ -1,3 +1,5 @@
+import { distributionChoices } from './lib/distribution-choices.js'
+import { extraPartyCount, resizeTableParties } from './lib/five-player-parties.js'
 import { initTooltips } from './lib/tooltips.js'
 import { initBackups } from './lib/backups.js'
 import { saveValidatedMancheSnapshot, loadValidatedMancheSnapshot, extractMancheNumber, hasValidatedMancheSnapshot, clearAllValidatedMancheSnapshots } from './lib/validated-rounds.js'
@@ -22,15 +24,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.9'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.9'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.9'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.9'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.9'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.9'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.9'
-import { initComposition } from './lib/composition.js?v=1.1.9'
-import initTimer from './timer.js?v=1.1.9'
+} from './api.js?v=1.1.10'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.10'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.10'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.10'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.10'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.10'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.10'
+import { initComposition } from './lib/composition.js?v=1.1.10'
+import initTimer from './timer.js?v=1.1.10'
 
 let rotationTools
 let rotationScoresReady
@@ -66,7 +68,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.9'
+const APP_VERSION = '1.1.10'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -112,6 +114,7 @@ async function resetScoresForComposition () {
   try {
     // Invalider EN PREMIER (synchrone, avant tout await)
     invalidateScoresParTable()
+    resetFivePlayerExtras()
     // Vider les scores du tournoi
     await setScoresTournoi([])
     try { await setScoresParTable([]) } catch (_e) {}
@@ -1005,26 +1008,8 @@ try {
     headerBtn.textContent = '\u2714'
     headerBtn.title = 'Valider manche (synchroniser toutes les tables)'
     headerBtn.onclick = performGlobalValidateManche
-    // Prefer to insert the button before the exclu label if present
     const selectRot = feuilleActions.querySelector('#select-rotation')
-
-    if (selectRot && selectRot.parentElement === feuilleActions) {
-      // insert headerBtn right after the select
-      feuilleActions.insertBefore(headerBtn, selectRot.nextSibling)
-    } else if (selectRot && selectRot.nextSibling) {
-      // fallback: insert right after the select
-      feuilleActions.insertBefore(headerBtn, selectRot.nextSibling)
-    } else {
-      feuilleActions.insertBefore(headerBtn, feuilleActions.firstChild)
-    }
-
-    // If the exclu span exists elsewhere, move it to immediately after the button
-    try {
-      const existingExclu = document.getElementById('select-rotation-exclu')
-      if (existingExclu && existingExclu.parentElement === feuilleActions) {
-        feuilleActions.insertBefore(existingExclu, headerBtn.nextSibling)
-      }
-    } catch (_e) { /* ignore */ }
+    selectRot.insertAdjacentElement('afterend', headerBtn)
   }
 } catch (_e) { /* ignore */ }
 
@@ -1228,6 +1213,7 @@ function invalidateScoresParTable () { _scoresParTableGeneration++ }
 // Date of the tournament that was just finished via 'Fin de tournoi' — used to force display of gains immediately
 
 // Lucky draw state (in-memory only)
+let activeRewardsDate = null
 const luckyWinnerByDate = {}          // { 'YYYY-MM-DD': 'Player Name' }
 const rewardedPlayersByDate = {}      // { 'YYYY-MM-DD': Set([...names]) }
 // Guards to prevent double / re-entrant lucky-draw execution for the same date
@@ -1789,6 +1775,7 @@ try { if (typeof window !== 'undefined') { window.setTodayOverride = setTodayOve
 function setTodayForTournoi () {
   const today = getTodayIso()
   inputDateTournoi.value = today
+  activeRewardsDate = today
 }
 
 const joursFr = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
@@ -2020,7 +2007,7 @@ function buildPlanTableViewHtml ({ rotations, rotationsKeys, exclusByManche, irr
   if (!visibleMancheIndices.length) visibleMancheIndices.push(currentMancheIndex)
   const mancheCols = visibleMancheIndices.map(() => '<col class="col-manche">').join('')
   const headerCols = visibleMancheIndices
-    .map((idx) => `<th scope="col">M${idx + 1}</th>`)
+    .map((idx) => `<th scope="col">M${idx + 1}${serpentinOn && Number(totalNbManches) >= 2 && idx === Number(totalNbManches) - 1 ? '<br>Serpentin' : ''}</th>`)
     .join('')
 
   const buildBodyRowsHtml = (rowsSlice) => rowsSlice
@@ -2224,13 +2211,10 @@ async function updateRotationsDisplay () {
 
         const blocTables = tables
           .map((t, tableIdx) => {
-            const [n, s, e, o, x, y] = t.joueurs
+            const [n, s, e, o, x] = t.joueurs
             let exemptHtml = ''
             if (x) {
               exemptHtml += `<div class="table-seat table-seat-exemption"><span>${x.nom || '?'}</span></div>`
-            }
-            if (y) {
-              exemptHtml += `<div class="table-seat table-seat-exemption-2"><span>${y.nom || '?'}</span></div>`
             }
 
             const nNom = (n?.nom || '').trim()
@@ -2276,7 +2260,7 @@ async function updateRotationsDisplay () {
         const headerLabel = isMort ? 'Mort' : 'Exclu pour cette manche'
         const headerHtml = (excluPourManche && !isLastSerpentinManche)
           ? `<h3>Manche ${mancheIndex + 1} <span class="rotation-exclu-inline">${headerLabel}: <strong>${excluPourManche}</strong></span></h3>`
-          : `<h3>Manche ${mancheIndex + 1}</h3>`
+          : `<h3>Manche ${mancheIndex + 1}${isLastSerpentinManche ? ' — Serpentin' : ''}</h3>`
 
         // Simple template for each manche; visibility will be adjusted after
         // l'insertion du HTML afin de garder la logique de rendu séparée.
@@ -2646,7 +2630,7 @@ const openCompositionModal = _openCompositionModal
 const btnManualCompositionJoueurs = document.getElementById('btn-manual-composition-joueurs')
 if (btnManualCompositionJoueurs) btnManualCompositionJoueurs.addEventListener('click', async () => {
   // If player count is not a multiple of 4, follow the same flow as `Tirage au sort`:
-  // - prompt user to add "Mort(s)" / use tables 5/6 / mode exclu / cancel
+  // - prompt user to add "Mort(s)" / use tables 4/5 / mode exclu / cancel
   // - apply the chosen mode before computing the composition preview
   try {
     await purgeMortsBeforeRecomposition()
@@ -2685,18 +2669,17 @@ if (btnManualCompositionJoueurs) btnManualCompositionJoueurs.addEventListener('c
       }
 
       const message = `Le nombre de joueurs (${listeTournoi.length}) n'est pas un multiple de 4.\n\nChoisissez une option :`
-      const buttons = []
-      buttons.push(`Ajouter ${aAjouter} "Mort(s)" (X3)`)
-      buttons.push(`Ajouter ${aAjouter} "Mort(s)" (X2)`)
-      buttons.push('Créer des tables de 5 ou 6 joueurs')
-      if (reste === 1) buttons.push('Mode joueur exclu')
+      const labels = distributionChoices(listeTournoi.length)
+      const buttons = [...labels.morts]
+      if (labels.five) buttons.push(labels.five)
+      if (labels.excluded) buttons.push(labels.excluded)
 
       // Use vertical choice list so options are stacked and left-aligned
       const choice = await askChoiceVertical(message, buttons)
       if (choice === -1) return // cancelled via overlay
       const selected = buttons[choice]
 
-      if (selected && selected.startsWith('Ajouter')) {
+      if (selected && labels.morts.includes(selected)) {
         for (let i = 0; i < aAjouter; i++) {
           let k = 1
           while (listeTournoi.some((n) => n && String(n).toUpperCase() === `MORT ${k}`)) {
@@ -2709,9 +2692,9 @@ if (btnManualCompositionJoueurs) btnManualCompositionJoueurs.addEventListener('c
         try { if (selected.includes('(X2)')) localStorage.setItem('tarot_morts_divisor', '2') } catch (_e) {}
         setMode('morts')
         await refreshTournoiListUi()
-      } else if (selected === 'Créer des tables de 5 ou 6 joueurs') {
+      } else if (selected === labels.five) {
         setMode('tables56')
-      } else if (selected === 'Mode joueur exclu') {
+      } else if (selected === labels.excluded) {
         setMode('exclu')
         const buttonsExclu = [...listeTournoi]
         const messageExclu = 'Choisissez le premier joueur exclu :'
@@ -3128,7 +3111,9 @@ async function mettreAJourSelectRotationsEtTables () {
 
     const disabledAttr = accessible ? '' : 'disabled'
     const styleAttr = accessible ? '' : "style='color: #888; font-style: italic;'"
-    const label = accessible ? nom : `${nom} (Verrouillée)`
+    const isSerpentin = getSerpentinEnabled() && Number(nbPartiesInput.value) >= 2 && index === Number(nbPartiesInput.value) - 1
+    const roundLabel = isSerpentin ? `${nom} — Serpentin` : nom
+    const label = accessible ? roundLabel : `${roundLabel} (Verrouillée)`
 
     // On stocke les manquants dans un attribut data (échappé basiquement pour noms simples)
     const missingStr = missing.slice(0, 5).join(', ') + (missing.length > 5 ? '...' : '')
@@ -3154,7 +3139,7 @@ async function mettreAJourSelectRotationsEtTables () {
 // specified mancheIndex. Returns true if transfer occurred (all cells non-empty).
 async function validateAndPersistTable (tData, tblEl, mancheIndex = -1) {
   try {
-    const partiesEls = Array.from(tblEl.querySelectorAll('tbody tr')).slice(0, 7)
+    const partiesEls = Array.from(tblEl.querySelectorAll('tbody tr')).filter(row => row.querySelector('input.saisie-input'))
     const tableSize = (tData && Array.isArray(tData.players)) ? tData.players.length : 0
     const newParties = []
     const newTotals = new Array(tableSize).fill(0)
@@ -3498,7 +3483,15 @@ async function performGlobalValidateManche () {
   }
 }
 
-async function renderSaisieParTable () {
+function readFivePlayerExtras () {
+  try { return JSON.parse(localStorage.getItem('five_player_extra_parties') || '{}') || {} } catch { return {} }
+}
+function fivePlayerExtraForRound (round) {
+  return extraPartyCount(readFivePlayerExtras()[extractMancheNumber(round)])
+}
+function resetFivePlayerExtras () { localStorage.removeItem('five_player_extra_parties') }
+
+async function renderSaisieParTable ({ preserveScores = false } = {}) {
   await prepareRotationTools()
   if (!containerSaisie) return
   // Prevent concurrent renders which caused duplicate UI
@@ -3512,6 +3505,7 @@ async function renderSaisieParTable () {
   _renderingSaisieLock = true
   try {
     containerSaisie.innerHTML = ''
+    document.getElementById('five-player-extra-control').classList.add('hidden')
     if (!dernierDictRotations) {
       // No rotations available -> show helpful hint + actionable buttons so users can create a plan
       containerSaisie.innerHTML = `
@@ -3663,7 +3657,7 @@ async function renderSaisieParTable () {
     // should always present a fresh row for the active manche unless the user
     // has explicitly transferred scores via "Valider manche".  We therefore
     // zero out the corresponding slot in the model before building the DOM.
-    if (!isValidatedManche) {
+    if (!isValidatedManche && !preserveScores) {
       try {
         const selIdx = (selectRotation && typeof selectRotation.selectedIndex === 'number')
           ? selectRotation.selectedIndex : 0
@@ -3683,17 +3677,36 @@ async function renderSaisieParTable () {
       }
     }
 
-    // Normalise le nombre de parties par table selon le réglage dynamique
-    const _nbPPM = getNbPartiesParManche()
-    normalizedTables = (normalizedTables || []).map(t => {
-      const size = (t.players || []).length
-      t.parties = t.parties || []
-      // pad if too short
-      while (t.parties.length < _nbPPM) t.parties.push({ partie: t.parties.length + 1, scores: new Array(size).fill(null) })
-      // trim if too long (keep only the first _nbPPM)
-      if (t.parties.length > _nbPPM) t.parties = t.parties.slice(0, _nbPPM)
-      return t
-    })
+    const baseParties = getNbPartiesParManche()
+    const extra = fivePlayerExtraForRound(nomRot)
+    normalizedTables = normalizedTables.map(t => resizeTableParties(t, baseParties, extra))
+    const extraControl = document.getElementById('five-player-extra-control')
+    const extraSelect = document.getElementById('five-player-extra')
+    extraControl.classList.toggle('hidden', !normalizedTables.some(t => t.players.length === 5))
+    extraSelect.value = String(extra)
+    extraSelect.onchange = async () => {
+      extraSelect.disabled = true
+      try {
+        // Read visible scores before rendering again, including changes awaiting autosave.
+        const current = normalizedTables.map(t => {
+          const card = containerSaisie.querySelector('[data-table="' + t.table + '"]')
+          const parties = Array.from(card.querySelectorAll('tbody tr')).filter(row => row.querySelector('input')).map((row, i) => ({
+            partie: i + 1, scores: Array.from(row.querySelectorAll('input')).map(input => input.value === '' ? null : Number(input.value))
+          }))
+          return resizeTableParties({ ...t, parties }, baseParties, extraPartyCount(extraSelect.value))
+        })
+        invalidateScoresParTable()
+        await setScoresParTable(current)
+        const settings = readFivePlayerExtras()
+        settings[extractMancheNumber(nomRot)] = extraPartyCount(extraSelect.value)
+        localStorage.setItem('five_player_extra_parties', JSON.stringify(settings))
+        if (isValidatedManche) saveValidatedMancheSnapshot(nomRot, current)
+        await renderSaisieParTable({ preserveScores: true })
+      } catch (error) {
+        extraSelect.value = String(extra)
+        showAlert(error.message)
+      } finally { extraSelect.disabled = false }
+    }
 
     // Diagnostic: expose a compact summary so devtools can quickly show why inputs
     // might not appear (useful when users report 'cells not visible').
@@ -4287,18 +4300,17 @@ btnTirage.addEventListener('click', async () => {
       }
 
       const message = `Le nombre de joueurs (${listeTournoi.length}) n'est pas un multiple de 4.\n\nChoisissez une option :`
-      const buttons = []
-      buttons.push(`Ajouter ${aAjouter} "Mort(s)" (X3)`)
-      buttons.push(`Ajouter ${aAjouter} "Mort(s)" (X2)`)
-      buttons.push('Créer des tables de 5 ou 6 joueurs')
-      if (reste === 1) buttons.push('Mode joueur exclu')
+      const labels = distributionChoices(listeTournoi.length)
+      const buttons = [...labels.morts]
+      if (labels.five) buttons.push(labels.five)
+      if (labels.excluded) buttons.push(labels.excluded)
 
       // stacked, left-aligned choices
       const choice = await askChoiceVertical(message, buttons)
       if (choice === -1) return // cancelled via overlay
       const selected = buttons[choice]
 
-      if (selected && selected.startsWith('Ajouter')) { // Ajouter morts (avec choix X2/X3)
+      if (selected && labels.morts.includes(selected)) { // Ajouter morts (avec choix X2/X3)
         // determine divisor from label and persist preference
         const divisor = selected.includes('X2') ? 2 : 3
         try { localStorage.setItem('tarot_morts_divisor', String(divisor)) } catch (_e) {}
@@ -4310,11 +4322,11 @@ btnTirage.addEventListener('click', async () => {
         // Marquer le mode de jeu explicitement comme 'morts'
         setMode('morts')
         await refreshTournoiListUi()
-      } else if (selected === 'Créer des tables de 5 ou 6 joueurs') { // Tables 5/6
+      } else if (selected === labels.five) { // Tables 4/5
         // Mettre le mode à 'tables56'
         setMode('tables56')
         // Rien d'autre à changer
-      } else if (selected === 'Mode joueur exclu') { // Mode exclu
+      } else if (selected === labels.excluded) { // Mode exclu
         setMode('exclu')
         const buttonsExclu = [...listeTournoi]
         const messageExclu = 'Choisissez le premier joueur exclu :'
@@ -4571,6 +4583,7 @@ btnTirage.addEventListener('click', async () => {
     const initScores = listeTournoi.map(nom => [nom, 0]) // [Nom, Total=0]
     // Invalider EN PREMIER (synchrone) pour bloquer tout timer d'autosave en cours.
     invalidateScoresParTable()
+    resetFivePlayerExtras()
     await setScoresTournoi(initScores)
 
     // Remise à zéro des scores par table et retour à la 1ère manche
@@ -4614,7 +4627,7 @@ btnTirage.addEventListener('click', async () => {
 
     // duplicate check removed – handled by maybeUnlockUIForNormalFlow
 
-    // Lucky draw button handler (Scores Tournoi) — single source of truth
+    // Lucky draw button handler (Général) — single source of truth
     const btnLuckyDraw = document.getElementById('btn-lucky-draw')
     if (btnLuckyDraw && !btnLuckyDraw.__directLuckyAttached) {
       btnLuckyDraw.addEventListener('click', (ev) => { void handleLuckyDrawClick(ev) })
@@ -4698,7 +4711,7 @@ btnTirage.addEventListener('click', async () => {
       try { await setExclusTournoi([]) } catch (_e) { /* ignore */ }
     }
 
-    // Si le mode est 'tables56', il n'y a pas d'exclu non plus (on construira des tables 4/5/6)
+    // Si le mode est 'tables56', il n'y a pas d'exclu non plus (on construira des tables 4/5)
     if (getMode() === 'tables56' && excluArr.length > 0) {
       excluArr = []
       try { await clearPersistedExclusState() } catch (_e) { /* ignore */ }
@@ -4782,15 +4795,11 @@ btnTirage.addEventListener('click', async () => {
         const tables = (dernierDictRotations || {})[nomRot] || []
         const blocTables = tables
           .map((t) => {
-            const [n, s, e, o, x, y] = t.joueurs
+            const [n, s, e, o, x] = t.joueurs
             let exemptHtml = ''
             if (x) {
               // Table de 5 (un seul exempt)
               exemptHtml += `<div class="table-seat table-seat-exemption"><span>${x.nom || '?'}</span></div>`
-            }
-            if (y) {
-              // Table de 6 (deux exempts) -> on peut ajuster la CSS pour en afficher deux
-              exemptHtml += `<div class="table-seat table-seat-exemption-2"><span>${y.nom || '?'}</span></div>`
             }
 
             const nNom = (n?.nom || '').trim()
@@ -4835,34 +4844,11 @@ async function updateSelectRotationExcluDisplay () {
   try {
     const spanId = 'select-rotation-exclu'
     let span = document.getElementById(spanId)
-    // Créer le span si nécessaire (insérer après le selectRotation)
     if (!span) {
       span = document.createElement('span')
       span.id = spanId
       span.className = 'rotation-exclu-inline'
-      // Positionner SOUS le select de rotation — preferer le placer APRES le bouton de validation s'il existe
-      try {
-        const headerBtn = document.getElementById('btn-validate-manche-header')
-        if (headerBtn && headerBtn.parentElement === selectRotation.parentElement) {
-          headerBtn.insertAdjacentElement('afterend', span)
-          span.setAttribute('data-below', 'true')
-        } else if (selectRotation && typeof selectRotation.insertAdjacentElement === 'function') {
-          // Insert directly after the select so the banner appears on the next line
-          selectRotation.insertAdjacentElement('afterend', span)
-          // Mark as placed below for CSS styling
-          span.setAttribute('data-below', 'true')
-        } else if (selectRotation && selectRotation.parentElement) {
-          // Fallback: append to parent
-          selectRotation.parentElement.appendChild(span)
-        } else {
-          // Last-resort: append to document body
-          document.body.appendChild(span)
-        }
-      } catch (e) {
-        // very defensive fallback
-        if (selectRotation && selectRotation.parentElement) selectRotation.parentElement.appendChild(span)
-        else document.body.appendChild(span)
-      }
+      selectRotation.parentElement.prepend(span)
     }
 
     const exclus = await getExclusTournoi()
@@ -4874,7 +4860,7 @@ async function updateSelectRotationExcluDisplay () {
     const isLastSerpentin = getSerpentinEnabled() && totalNb >= 2 && idx === totalNb - 1
 
     if (excluActu && !isLastSerpentin) {
-      span.innerHTML = `&nbsp;Exclu: <strong>${excluActu}</strong>`
+      span.innerHTML = `Exclu : <strong>${excluActu}</strong>`
       span.classList.remove('hidden')
     } else {
       span.innerHTML = ''
@@ -5636,8 +5622,19 @@ btnEffacerSoiree.addEventListener('click', async () => {
 if (inputDateTournoi) {
   inputDateTournoi.addEventListener('change', async () => {
     try {
-      // Changing date resets any in-memory "chanceux" state and clears the Gain column
-      clearAllLucky()
+      const nextDate = inputDateTournoi.value
+      if (!nextDate) return
+      // The date labels the current tournament; changing it keeps its lucky reward.
+      const previousDate = activeRewardsDate
+      if (previousDate && previousDate !== nextDate) {
+        const winner = luckyWinnerByDate[previousDate]
+        const rewarded = rewardedPlayersByDate[previousDate]
+        clearLuckyForDate(nextDate)
+        if (winner) luckyWinnerByDate[nextDate] = winner
+        if (rewarded) rewardedPlayersByDate[nextDate] = new Set(rewarded)
+        clearLuckyForDate(previousDate)
+      }
+      activeRewardsDate = nextDate
       await renderFeuilleSoiree()
       updateLuckyButtonState()
     } catch (e) { console.warn('date-tournoi change render failed', e) }
@@ -5769,7 +5766,7 @@ async function renderClassement () {
     <tr>
       <th class="sort-header" data-sort="rang" style="cursor:pointer">Rang${getSortMark('rang')}</th>
       <th class="sort-header" data-sort="nom" style="cursor:pointer">Joueur${getSortMark('nom')}</th>
-      <th class="sort-header" data-sort="score" style="cursor:pointer">Score<br>Tournoi${getSortMark('score')}</th>
+      <th class="sort-header" data-sort="score" style="cursor:pointer">Général${getSortMark('score')}</th>
       <th class="sort-header" data-sort="prime" style="cursor:pointer">Prime${getSortMark('prime')}</th>
       <th class="sort-header" data-sort="gains" style="cursor:pointer">Gains${getSortMark('gains')}</th>
       <th class="sort-header" data-sort="total" style="cursor:pointer; color:#ffb300;">Total${getSortMark('total')}</th>
@@ -5874,6 +5871,7 @@ async function collectBackupData (scope) {
         rounds: Number(nbPartiesInput.value), serpentin: getSerpentinEnabled(),
         exclusions: await getExclusTournoi(), scores: await getScoresTournoi(),
         tables: await getScoresParTable(),
+        fivePlayerExtras: readFivePlayerExtras(),
         snapshots: JSON.parse(localStorage.getItem('validated_manches_data') || '{}'),
         selectedRound: Math.max(0, selectRotation?.selectedIndex || 0)
       }
@@ -6010,6 +6008,7 @@ async function applyRestore (json, scope = 'general') {
       await setScoresTournoi(Array.isArray(saved.scores) ? saved.scores : [])
       await setScoresParTable(Array.isArray(saved.tables) ? saved.tables : [])
       localStorage.setItem('validated_manches_data', JSON.stringify(saved.snapshots || {}))
+      localStorage.setItem('five_player_extra_parties', JSON.stringify(saved.fivePlayerExtras || {}))
       const restored = json.rotationTools.history?.current
       dernierDictRotations = restored || calculRotationsRainbow(saved.tirage, Number(nbPartiesInput.value))
       await mettreAJourSelectRotationsEtTables()
@@ -6271,7 +6270,7 @@ async function preparePrintView (type) {
       const theadHtml = `<thead><tr>
           <th style="${rankColStyle}">#</th>
           <th class="col-nom" style="${nameColStyle}">Joueur</th>
-          ${pDate === 0 && type === 'classement' ? '<th style="width:50px">Score<br>Tournoi</th>' : ''}
+          ${pDate === 0 && type === 'classement' ? '<th style="width:50px">Général</th>' : ''}
           ${pDate === 0 && type === 'classement' ? '<th style="width:50px">Prime</th>' : ''}
           ${pDate === 0 && type === 'classement' ? '<th style="width:50px">Gains</th>' : ''}
           ${pDate === 0 && type === 'cognin' ? '<th style="width:50px">Gains</th>' : ''}
@@ -6406,7 +6405,7 @@ async function exportRecapTournoiPDF (date) {
         <tr>
            <th class="col-rang">Rang</th>
            <th class="col-joueur">Joueur</th>
-           <th class="col-manche">Score Tournoi</th>
+           <th class="col-manche">Général</th>
            <th class="col-prime">Prime</th>
            <th class="col-prime" style="color:#2196F3">Pts Cognin</th>
            <th class="col-total" style="color:#ffb300">Total</th>
@@ -6640,7 +6639,7 @@ async function renderRecap () {
                   <tr>
                      <th class="col-rang sort-header-std" data-sort="rang" style="cursor:pointer">Rang${getMark('rang')}</th>
                      <th class="col-joueur sort-header-std" data-sort="nom" style="cursor:pointer">Joueur${getMark('nom')}</th>
-                     <th class="col-manche sort-header-std" data-sort="score" style="cursor:pointer">Score<br>Tournoi${getMark('score')}</th>
+                     <th class="col-manche sort-header-std" data-sort="score" style="cursor:pointer">Général${getMark('score')}</th>
                      <th class="col-prime sort-header-std" data-sort="prime" style="cursor:pointer">Prime${getMark('prime')}</th>
                      <th class="col-prime sort-header-std" data-sort="ptsCognin" style="cursor:pointer; color:#2196F3;">Pts<br>Cognin${getMark('ptsCognin')}</th>
                      <th class="col-total sort-header-std" data-sort="total" style="cursor:pointer; color:#ffb300;">Total${getMark('total')}</th>
@@ -7152,7 +7151,7 @@ btnFinTournoi.addEventListener('click', async () => {
     // Also persist any in-memory / displayed 'lucky' or 'rewarded' entries for this date (trace only in recap)
     const newEntry = { date, scores: scoresSoiree }
 
-    // Build a map nameNormalized -> totalAmount (sum if multiple sources)
+    // Each reward is reported by memory and the DOM; save it only once.
     const rewardsMap = new Map()
 
     const addReward = (name, amount = 2.5) => {
@@ -7160,7 +7159,7 @@ btnFinTournoi.addEventListener('click', async () => {
         if (!name) return
         const key = normalizeNom(name)
         const cur = rewardsMap.get(key) || { name, amount: 0 }
-        cur.amount = Number(cur.amount || 0) + Number(amount || 0)
+        cur.amount = Math.max(Number(cur.amount || 0), Number(amount || 0))
         rewardsMap.set(key, cur)
       } catch (e) { /* ignore */ }
     }
@@ -7384,13 +7383,10 @@ rotationTools = initRotationTools({
           .map(([nomRot, tables], mancheIndex) => {
             const blocTables = tables
               .map((t) => {
-                const [n, s, e, o, x, y] = t.joueurs
+                const [n, s, e, o, x] = t.joueurs
                 let exemptHtml = ''
                 if (x) {
                   exemptHtml += `<div class="table-seat table-seat-exemption"><span>${x.nom || '?'}</span></div>`
-                }
-                if (y) {
-                  exemptHtml += `<div class="table-seat table-seat-exemption-2"><span>${y.nom || '?'}</span></div>`
                 }
                 return `
                 <div class="table-card">

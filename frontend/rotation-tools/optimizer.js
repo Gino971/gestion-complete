@@ -61,7 +61,7 @@ export function optimizeRotations (rotations, count, fixedRounds = 1, preserveFi
         let pool = players.map(player => ({ player, tie: random() }))
         const groups = types.map(() => [])
         // There is only one special category alongside tables of four, except
-        // at eleven players where the five/six categories are complements.
+        // when visit categories are complementary.
         for (const type of [...categories, 4]) {
           if (type !== 4) pool.sort((a, b) => visits[type][a.player.id] - visits[type][b.player.id] || a.tie - b.tie)
           else pool.sort((a, b) => a.tie - b.tie)
