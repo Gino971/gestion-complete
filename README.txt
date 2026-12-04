@@ -1,8 +1,9 @@
-Gestion complète — tournois de tarot
+Gestion Tournoi Tarot — tournois de tarot
 ===================================
 
-Version web : https://gino971.github.io/gestion-complete/
-Applications Mac et Windows : https://github.com/Gino971/gestion-complete/releases/latest
+Version Sites : https://gestion-complete.timelyshrew32.chatgpt.site
+Version GitHub Pages : https://gino971.github.io/gestion-tournoi-tarot/
+Applications Mac et Windows : https://github.com/Gino971/gestion-tournoi-tarot/releases/latest
 
 Gestion des joueurs, tirage et placements, saisie des scores, classements,
 rotations optimisées, permutations avec historique, récapitulatif des répétitions

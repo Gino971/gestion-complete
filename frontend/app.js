@@ -22,15 +22,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.8'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.8'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.8'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.8'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.8'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.8'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.8'
-import { initComposition } from './lib/composition.js?v=1.1.8'
-import initTimer from './timer.js?v=1.1.8'
+} from './api.js?v=1.1.9'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.9'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.9'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.9'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.9'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.9'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.9'
+import { initComposition } from './lib/composition.js?v=1.1.9'
+import initTimer from './timer.js?v=1.1.9'
 
 let rotationTools
 let rotationScoresReady
@@ -66,7 +66,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.8'
+const APP_VERSION = '1.1.9'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return

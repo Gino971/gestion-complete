@@ -69,6 +69,6 @@ jobs:
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Gestion complète ${tag#v}" --notes-file RELEASE_NOTES.txt
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Gestion Tournoi Tarot ${tag#v}" --notes-file RELEASE_NOTES.txt
           gh release upload "$tag" release-assets/* --clobber
           gh release edit "$tag" --draft=false --latest

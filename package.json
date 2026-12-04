@@ -1,7 +1,7 @@
 {
   "name": "gestion-tournoi-tarot",
-  "version": "1.1.8",
-  "description": "Gestion complète des tournois de tarot",
+  "version": "1.1.9",
+  "description": "Gestion Tournoi Tarot — joueurs, mouvements, scores et classements",
   "type": "module",
   "main": "main.cjs",
   "scripts": {
@@ -74,18 +74,20 @@
     "linux": {
       "target": "AppImage"
     },
-    "artifactName": "Gestion-Complete-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Gestion-Tournoi-Tarot-${version}-${os}-${arch}.${ext}",
     "npmRebuild": false,
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Gestion complète"
-    }
+      "shortcutName": "Gestion Tournoi Tarot"
+    },
+    "productName": "Gestion Tournoi Tarot",
+    "executableName": "gestion-tournoi-tarot"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Gino971/gestion-complete.git"
+    "url": "https://github.com/Gino971/gestion-tournoi-tarot.git"
   },
-  "homepage": "https://gino971.github.io/gestion-complete/"
+  "homepage": "https://gino971.github.io/gestion-tournoi-tarot/"
 }

@@ -4,6 +4,9 @@ const fs = require('fs')
 const { createDirectPrinter, pdfBuffer } = require('./printing.cjs')
 const { configureDisplay } = require('./display-runtime.cjs')
 
+// Keep the historical profile when the visible product name changes.
+app.setPath('userData', path.join(app.getPath('appData'), 'gestion-tournoi-tarot'))
+app.setName('Gestion Tournoi Tarot')
 configureDisplay(app)
 
 function createWindow () {

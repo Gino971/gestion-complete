@@ -1,11 +1,8 @@
-Gestion complète 1.1.8
+Gestion Tournoi Tarot 1.1.9
 
-- Harmonisation des titres jaunes centrés, explications et commandes.
-- Deux tableaux du plan espacés, sans chevauchement avec de nombreuses manches.
-- Listes des joueurs alignées et commandes regroupées sur une ligne.
-- Gains et rangs de Soirée indépendants du tri affiché.
-- Infobulles sur les commandes et tirage chanceux à gauche.
-- Suppression du choix manuel des places Nord ; placement automatique des morts conservé.
-- Barème des montants inchangé.
+- Nouveau nom harmonisé dans l’application, les installateurs et les publications.
+- Dépôt GitHub : Gino971/gestion-tournoi-tarot.
+- Données, scores et réglages conservés grâce aux identifiants techniques inchangés.
+- Fonctionnalités et barème inchangés par rapport à la version 1.1.8.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

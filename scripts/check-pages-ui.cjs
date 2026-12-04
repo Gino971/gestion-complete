@@ -2,7 +2,7 @@ const { app, BrowserWindow } = require('electron')
 require('../display-runtime.cjs').configureDisplay(app)
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), os = require('node:os')
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'gestion-pages-test-')))
-const root = path.resolve(process.env.GESTION_WEB_ROOT || 'dist-web'), prefix = '/gestion-complete/', missing = []
+const root = path.resolve(process.env.GESTION_WEB_ROOT || 'dist-web'), prefix = '/gestion-tournoi-tarot/', missing = []
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' }
 const server = http.createServer((request, response)=>{
   const url = new URL(request.url, 'http://localhost')
