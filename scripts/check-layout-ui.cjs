@@ -35,13 +35,19 @@ app.whenReady().then(async () => {
           document.querySelector('[data-screen="'+screen+'"]').click()
           scrollTo(0,0);await new Promise(r=>setTimeout(r,120))
           const root=document.getElementById('screen-'+screen)
+          if(screen==='joueurs' && innerWidth>700){
+            const left=document.getElementById('liste-joueurs').getBoundingClientRect(),right=document.getElementById('liste-joueurs-tournoi').getBoundingClientRect()
+            if(Math.abs(left.top-right.top)>1)issues.push('Player lists are not aligned at the top')
+            const draw=document.getElementById('btn-tirage').getBoundingClientRect(),compose=document.getElementById('btn-manual-composition-joueurs').getBoundingClientRect()
+            if(innerWidth>=1024 && (Math.abs(draw.top-compose.top)>2 || draw.left>=compose.left))issues.push('Draw and composition buttons are not on the same row')
+          }
           const visible=el=>el.getClientRects().length && getComputedStyle(el).visibility!=='hidden'
           const describe=el=>el.id||el.textContent.trim().slice(0,45)||el.tagName
           function inspect(){
             const elements=[...root.querySelectorAll('.screen-command-bar button,.screen-command-bar input,.screen-command-bar select,.screen-command-bar h2,.secondary-command-bar button,.secondary-command-bar input,.secondary-command-bar select,.secondary-command-bar h3')].filter(visible)
             for(let i=0;i<elements.length;i++){
               const a=elements[i],ar=a.getBoundingClientRect()
-              if(!a.closest('.rt-parcours-toolbar') && (ar.left < -1 || ar.right > innerWidth+1))issues.push('Outside viewport: '+describe(a))
+              if(!a.closest('.rt-parcours-toolbar,.player-draw-actions') && (ar.left < -1 || ar.right > innerWidth+1))issues.push('Outside viewport: '+describe(a))
               for(const b of elements.slice(i+1)){
                 if(a.contains(b)||b.contains(a))continue
                 const br=b.getBoundingClientRect()
@@ -74,6 +80,31 @@ app.whenReady().then(async () => {
       }
       console.log(`Checked all 12 screens at ${width}px`)
     }
+    for (const width of [1440, 1024, 650]) {
+      win.setSize(width, 900)
+      await win.webContents.executeJavaScript(`(async()=>{
+        const app=await import(document.querySelector('script[type=module][src^="app.js"]').src),engine=await import('./rotations.js'),api=await import('./api.js')
+        document.querySelector('[data-screen="plan"]').click()
+        const toggle=document.getElementById('plan-view-toggle');toggle.checked=true
+        for(const count of [8,12,16]){
+          document.getElementById('nb-parties').value=String(count)
+          const players=Array.from({length:28},(_,i)=>({nom:'Joueur long '+(i+1),numero:i+1}));api.saveTirage(players)
+          app.setDernierDictRotations(engine.calculRotationsRainbow(players,count))
+          await app.mettreAJourSelectRotationsEtTables();await app.updateRotationsDisplay()
+          await new Promise(r=>setTimeout(r,100))
+          const tables=[...document.querySelectorAll('.plan-table-view')]
+          if(!tables.length || tables[0].querySelectorAll('thead th').length!==count+1)throw Error('Missing round columns in wide-table test')
+          if(tables.length!==2)throw Error('Expected exactly two player tables')
+          const left=tables[0].getBoundingClientRect(),right=tables[1].getBoundingClientRect()
+          if(Math.abs(left.top-right.top)>1 || right.left-left.right<30)throw Error('Player tables must stay side by side with a clear gap')
+          for(let i=0;i<tables.length;i++)for(const other of tables.slice(i+1)){
+            const a=tables[i].getBoundingClientRect(),b=other.getBoundingClientRect()
+            if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)throw Error('Player tables overlap with '+count+' rounds at '+innerWidth+'px')
+          }
+        }
+      })()`)
+    }
+    console.log('PASS: player tables never overlap with 8, 12 or 16 rounds at three widths.')
     await win.webContents.executeJavaScript(`(async()=>{
       document.querySelector('[data-screen="plan"]').click()
       const toggle=document.getElementById('plan-view-toggle');toggle.checked=true;toggle.dispatchEvent(new Event('change'))

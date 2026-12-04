@@ -20,6 +20,8 @@ app.whenReady().then(async () => {
         app.setDernierDictRotations(engine.calculRotationsRainbow(players,6))
         await app.mettreAJourSelectRotationsEtTables();await app.updateRotationsDisplay()
         const plan=app.dernierDictRotations,signature=core.signature(plan)
+        const counts=document.querySelector('#plan-heading .plan-counts')?.textContent || ''
+        assert(counts.includes(count+' joueurs') && counts.includes(Object.values(plan)[0].length+' tables'),'Wrong player/table counts; morts must not count as players')
         for(const tables of Object.values(plan)){
           const real=tables.flatMap(t=>t.joueurs).filter(p=>!core.isMort(p)).map(p=>p.nom)
           assert(real.length===count && new Set(real).size===count,'A real player is missing or duplicated')

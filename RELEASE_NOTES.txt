@@ -1,10 +1,11 @@
-Gestion complète 1.1.7
+Gestion complète 1.1.8
 
-- Optimisation avec morts ou tables à 5 : équilibre des passages prioritaire, puis réduction des rencontres répétées.
-- Commandes fixes, titres centrés et corrections des défilements et chevauchements.
-- Arbitrage : surlignage de toutes les occurrences et accès à la ligne trouvée.
-- Parcours : sélection fixe et boutons compacts.
-- Messages de redistribution et indications de mouvement corrigés.
-- Manches saisies, validées et serpentin protégés.
+- Harmonisation des titres jaunes centrés, explications et commandes.
+- Deux tableaux du plan espacés, sans chevauchement avec de nombreuses manches.
+- Listes des joueurs alignées et commandes regroupées sur une ligne.
+- Gains et rangs de Soirée indépendants du tri affiché.
+- Infobulles sur les commandes et tirage chanceux à gauche.
+- Suppression du choix manuel des places Nord ; placement automatique des morts conservé.
+- Barème des montants inchangé.
 
-Téléchargements : Mac Intel, Mac Apple Silicon et Windows 64 bits.
+Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

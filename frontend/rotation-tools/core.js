@@ -89,20 +89,3 @@ export function itinerary (rotations, name, exclusions = []) {
     return { round: key, excluded: exclusions[index] === name, pending: exclusions[index] !== name }
   })
 }
-
-export function constrainNorth (players, tables, assignments) {
-  const result = clone(players), selected = Object.values(assignments).filter(Boolean)
-  if (new Set(selected).size !== selected.length) throw new Error('Un joueur ne peut être imposé au Nord de plusieurs tables.')
-  for (const [tableNumber, name] of Object.entries(assignments)) {
-    if (!name) continue
-    const table = tables.find(t => String(t.table) === tableNumber)
-    if (!table || isMort(table.joueurs[0])) throw new Error('Cette place Nord est réservée à un mort.')
-    const from = result.findIndex(p => p.nom === name), to = result.findIndex(p => p.nom === table.joueurs[0].nom)
-    if (from < 0 || to < 0) throw new Error('Joueur Nord indisponible.')
-    // Track earlier swaps in the preview as well, so two constraints stay independent.
-    const old = result[to].nom
-    ;[result[from], result[to]] = [result[to], result[from]]
-    for (const t of tables) t.joueurs = t.joueurs.map(p => p.nom === name ? { ...p, nom: old } : p.nom === old ? { ...p, nom: name } : p)
-  }
-  return result.map((p, i) => ({ ...p, numero: i + 1 }))
-}

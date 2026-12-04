@@ -1,3 +1,4 @@
+import { initTooltips } from './lib/tooltips.js'
 import { initBackups } from './lib/backups.js'
 import { saveValidatedMancheSnapshot, loadValidatedMancheSnapshot, extractMancheNumber, hasValidatedMancheSnapshot, clearAllValidatedMancheSnapshots } from './lib/validated-rounds.js'
 import { trackingPlan } from './lib/tracking-plan.js'
@@ -21,15 +22,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.7'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.7'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.7'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.7'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.7'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.7'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.7'
-import { initComposition } from './lib/composition.js?v=1.1.7'
-import initTimer from './timer.js?v=1.1.7'
+} from './api.js?v=1.1.8'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.8'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.8'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.8'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.8'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.8'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.8'
+import { initComposition } from './lib/composition.js?v=1.1.8'
+import initTimer from './timer.js?v=1.1.8'
 
 let rotationTools
 let rotationScoresReady
@@ -65,7 +66,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.7'
+const APP_VERSION = '1.1.8'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -1828,6 +1829,20 @@ function getTypeMouvementLabelFromTirage (tirage) {
   return 'Mouvement normal FFT'
 }
 
+function getPlanCountsHtml () {
+  const rounds = Object.values(dernierDictRotations || {})
+  const names = rounds.length
+    ? rounds.flatMap(tables => tables.flatMap(table => table.joueurs.map(player => player.nom)))
+    : (listeTournoi || [])
+  if (rounds.length) {
+    try { names.push(...JSON.parse(localStorage.getItem('rotation_tools_exclusions') || '[]')) } catch {}
+  }
+  const players = new Set(names.filter(name => name && !isMortPlayer({ nom: name }))).size
+  const tables = getRotationTableCount() || getTableCountForMovement({ tirage: loadTirage(), modeExclu: getMode() === 'exclu' })
+  if (!players || !tables) return ''
+  return `<span class="plan-counts"> · ${players} joueur${players > 1 ? 's' : ''} · ${tables} table${tables > 1 ? 's' : ''}</span>`
+}
+
 function getRotationTableCount (rotations = dernierDictRotations) {
   try {
     const keys = Object.keys(rotations || {})
@@ -1972,23 +1987,7 @@ function buildPlanTableRowsByPlayer (rotations, rotationsKeys, exclusByManche = 
   return rows
 }
 
-function getPlanTableRowsPerZone () {
-  try {
-    const host = rotationsResultDiv && rotationsResultDiv.parentElement
-    const availableHeight = Math.max(0, Number(host && host.clientHeight) || 0)
-    const estimatedHeaderHeight = 40
-    const estimatedZonePadding = 24
-    // Keep a small safety margin to prevent an off-by-one row that creates
-    // a tiny scrollbar at the bottom of the plan table.
-    const estimatedRowHeight = 34
-    const safetyMargin = 10
-    return Math.max(1, Math.floor((availableHeight - estimatedHeaderHeight - estimatedZonePadding - safetyMargin) / estimatedRowHeight))
-  } catch (_e) {
-    return 10
-  }
-}
-
-function buildPlanTableViewHtml ({ rotations, rotationsKeys, exclusByManche, irregularSeatsByManche, rowsPerZone, modeExclu, activeMancheIndex, serpentinOn, totalNbManches }) {
+function buildPlanTableViewHtml ({ rotations, rotationsKeys, exclusByManche, irregularSeatsByManche, modeExclu, activeMancheIndex, serpentinOn, totalNbManches }) {
   const rows = buildPlanTableRowsByPlayer(rotations, rotationsKeys, exclusByManche)
   const longestFirstNameLen = rows.reduce((acc, r) => {
     const first = getFirstNameSortKey(r.nom)
@@ -2057,8 +2056,8 @@ function buildPlanTableViewHtml ({ rotations, rotationsKeys, exclusByManche, irr
     })
     .join('')
 
-  const effectiveRowsPerZone = Math.max(1, Number(rowsPerZone) || 1)
-  const zoneCount = Math.max(1, Math.ceil(rows.length / effectiveRowsPerZone))
+  const effectiveRowsPerZone = Math.max(1, Math.ceil(rows.length / 2))
+  const zoneCount = Math.min(2, Math.max(1, rows.length))
   const zoneRows = Array.from({ length: zoneCount }, (_, zoneIndex) => {
     const start = zoneIndex * effectiveRowsPerZone
     return rows.slice(start, start + effectiveRowsPerZone)
@@ -2151,7 +2150,7 @@ async function updateRotationsDisplay () {
             const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv, { rotations: dernierDictRotations, tirage: tiragePourLabel }) : null
             const labelText = (mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tiragePourLabel)
             const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
-            planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span> ${commentHtml}`
+            planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span>${getPlanCountsHtml()} ${commentHtml}`
           } catch (_e) {
             planHeadingEl.textContent = 'Plan de table / Manches'
           }
@@ -2215,8 +2214,7 @@ async function updateRotationsDisplay () {
       modeExclu,
       activeMancheIndex: selIdx,
       serpentinOn,
-      totalNbManches: Number(nbPartiesInput && nbPartiesInput.value || 0),
-      rowsPerZone: getPlanTableRowsPerZone()
+      totalNbManches: Number(nbPartiesInput && nbPartiesInput.value || 0)
     })
     : rotationsKeys
       .map((nomRot, mancheIndex) => {
@@ -2423,7 +2421,7 @@ async function updateRotationsDisplay () {
           const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv, { rotations: dernierDictRotations, tirage: tiragePourLabel }) : null
           const labelText = (mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tiragePourLabel)
           const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
-          planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span> ${commentHtml}`
+          planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span>${getPlanCountsHtml()} ${commentHtml}`
         } catch (_e) {
           planHeadingEl.textContent = 'Plan de table'
         }
@@ -4370,10 +4368,6 @@ btnTirage.addEventListener('click', async () => {
 
     // On génère un full tirage (tous les joueurs) puis on retire l'exclu choisi pour former l'actif
     let fullTirage = tirageAuSort([...listeTournoi])
-    const northExclusions = await getExclusTournoi() || []
-    const northActive = fullTirage.filter(p => !northExclusions.includes(p.nom))
-    const northPreview = calculRotationsRainbow(northActive, 1)
-    fullTirage = await rotationTools.configureNorth(fullTirage, Object.values(northPreview)[0])
     rotationTools.reset()
     try {
       dernierFullTirage = fullTirage
@@ -4746,7 +4740,7 @@ btnTirage.addEventListener('click', async () => {
       const mvInfo = getMovementInfo(nbTables, { rotations: dernierDictRotations })
       // Show label and always-visible detailed comment (smaller font)
       const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
-      planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${mvInfo.label}">${mvInfo.label}</span> ${commentHtml}`
+      planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${mvInfo.label}">${mvInfo.label}</span>${getPlanCountsHtml()} ${commentHtml}`
 
       // Update nb-parties max if applicable
       try {
@@ -5155,10 +5149,9 @@ async function renderFeuilleSoiree () {
       return a.originalIndex - b.originalIndex
     })
 
-    // Set static ranks based on the original tournament order (1..N)
-    rowsData.forEach((r) => {
-      r.rank = (typeof r.originalIndex === 'number') ? (r.originalIndex + 1) : ''
-    })
+    // Rank real players by total, independently of their original seat.
+    let manualRank = 0
+    rowsData.forEach(r => { r.rank = isMortPlayer({ nom: r.nom }) ? '' : ++manualRank })
 
     const rowsHtml = rowsData.map((r, idx) => {
       const mancheInputs = Array.from({ length: nbParties }, (_, idxM) => {
@@ -5169,8 +5162,6 @@ async function renderFeuilleSoiree () {
 
       const totalDisplay = (r.hasAny && r.totalSaved !== null) ? r.totalSaved : ''
 
-      // Determine gain by the fixed `Rang` (original order), not by current sorted row index —
-      // this keeps gains in the same places even after totals/sorting change.
       const rankForGain = Number(r.rank) || (idx + 1)
       const dateIsoForManual = (inputDateTournoi && inputDateTournoi.value) ? inputDateTournoi.value : getTodayIso()
       const luckyForDate = luckyWinnerByDate[dateIsoForManual]
@@ -5411,6 +5402,11 @@ async function renderFeuilleSoiree () {
     }
   } catch (_e) { placesForSort = [] }
 
+  // Ranking is computed once from totals, independently of the presentation order.
+  const scoreRankByName = new Map([...scores]
+    .sort((a, b) => Number(b[b.length - 1] || 0) - Number(a[a.length - 1] || 0))
+    .map((row, index) => [row[0], index + 1]))
+
   // Tri des scores selon soireeSortState
   scores.sort((rowA, rowB) => {
     const getVal = (row, col) => {
@@ -5423,15 +5419,7 @@ async function renderFeuilleSoiree () {
       }
       if (col === 'gain') {
         // Compute gain based on tournament rank (derived from total)
-        const total = vals.length ? vals[vals.length - 1] : 0
-        // Determine rank among scores (1-based)
-        const totals = scores.map(r => {
-          const v = r.slice(1).map(Number)
-          return v.length ? v[v.length - 1] : 0
-        })
-        let higher = 0
-        for (const t of totals) { if (t > total) higher++ }
-        const rank = higher + 1
+        const rank = scoreRankByName.get(nom)
         // Check lucky/rewarded for the date
         const dateIso = (inputDateTournoi && inputDateTournoi.value) ? inputDateTournoi.value : getTodayIso()
         const luckyForDate = luckyWinnerByDate[dateIso]
@@ -5552,8 +5540,7 @@ async function renderFeuilleSoiree () {
       const total = nbManches > 0 ? valeurs[valeurs.length - 1] : 0
       const manches = valeurs.slice(0, nbManches)
 
-      // Determine gain by current rank (index after sorting)
-      const rank = _idx + 1
+      const rank = scoreRankByName.get(nom)
       // If lucky draw produced a winner for this date, show 2.5€ for that player (or if player was manually rewarded)
       const dateIsoForRow = (inputDateTournoi && inputDateTournoi.value) ? inputDateTournoi.value : getTodayIso()
       const luckyForDate = luckyWinnerByDate[dateIsoForRow]
@@ -7061,14 +7048,12 @@ function updateManualRankValues () {
 // Expose for backward/interop usage
 try { window.updateManualRankValues = updateManualRankValues } catch (_e) {}
 
-// Apply positional ranks (1..N from top to bottom) to the current table rows
-// NOTE: do NOT overwrite the fixed `Rang` column — keep the displayed `Rang` value as the seat/original rank.
-// We still store the positional index on the row's dataset for other logic that may need it.
+// Keep manual score ranks and gains tied to totals, independently of DOM row order.
 function applyPositionalRanks () {
   try {
     const rows = Array.from(tbodySoiree.querySelectorAll('tr'))
 
-    // Read manualPlaces from tbody dataset if present (seat-based gains)
+    // Read the manual-mode prize schedule.
     let manualPlaces = []
     try { manualPlaces = JSON.parse(tbodySoiree.dataset.manualPlaces || '[]') } catch (_e) { manualPlaces = [] }
 
@@ -7077,19 +7062,32 @@ function applyPositionalRanks () {
     const luckyForDate = (typeof luckyWinnerByDate !== 'undefined') ? luckyWinnerByDate[dateIso] : null
     const rewardedSet = (typeof rewardedPlayersByDate !== 'undefined') ? (rewardedPlayersByDate[dateIso] || new Set()) : new Set()
 
-    rows.forEach((r, i) => {
-      const pos = i + 1
-      // visible Rang MUST reflect the seat (position in the table) — static for the tournament
+    const ranked = rows.filter(row => !isMortPlayer({ nom: row.querySelector('.col-joueur')?.textContent.trim() }))
+      .sort((a, b) => {
+        const first = a.querySelector('.col-total')?.textContent.trim() || ''
+        const second = b.querySelector('.col-total')?.textContent.trim() || ''
+        return Number(second !== '') - Number(first !== '') || Number(second) - Number(first)
+      })
+    const ranks = new Map(ranked.map((row, index) => [row, index + 1]))
+    rows.forEach((r) => {
+      const pos = ranks.get(r)
+      if (!pos) {
+        const rank = r.querySelector('.col-rang'), gain = r.querySelector('.col-gain')
+        if (rank) rank.textContent = ''
+        if (gain) gain.textContent = ''
+        return
+      }
+      // Display the actual score rank, not the current visual row number.
       const rankCell = r.querySelector('.col-rang')
       if (rankCell) rankCell.textContent = String(pos)
 
       // Store positional index for other logic
       r.dataset.position = String(pos)
 
-      // Update Gain cell so it remains tied to the seat, not to the player that currently sits there
+      // Assign the gain by score rank, preserving player-specific lucky rewards.
       const gainCell = r.querySelector('.col-gain')
       if (gainCell) {
-        // base gain comes from manualPlaces by seat
+        // Base gain follows the score rank.
         const base = (Array.isArray(manualPlaces) && manualPlaces[pos - 1] !== undefined) ? manualPlaces[pos - 1] : ''
         // however, if the current player in this seat is lucky/rewarded, show that visually (player-specific)
         const playerName = r.querySelector('.col-joueur') ? r.querySelector('.col-joueur').textContent.trim() : ''
@@ -7240,6 +7238,7 @@ btnFinTournoi.addEventListener('click', async () => {
   }
 });
 
+initTooltips()
 rotationTools = initRotationTools({
   get: () => dernierDictRotations,
   serpentinRound: () => getSerpentinEnabled() ? Number(nbPartiesInput.value) : null,

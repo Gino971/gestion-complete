@@ -158,3 +158,195 @@ main .screen h2, main .screen h3, main .screen h4, dialog h2 { text-align:center
   background:#021c45;
 }
 @media print { #composition-overlay .modal-actions { position:static; } }
+
+/* Symmetric space keeps the title centered independently of the right-hand switch. */
+#screen-plan > .screen-command-bar {
+  display:grid;
+  grid-template-columns:110px minmax(0,1fr) 110px;
+  align-items:center;
+  gap:.35rem .75rem;
+}
+#screen-plan .plan-header-actions { display:contents; }
+#screen-plan #plan-heading { grid-column:2; grid-row:1; width:100%; text-align:center; }
+#screen-plan #plan-heading .movement-comment { display:block; width:100%; max-width:none; margin:.35rem 0 0; text-align:center; }
+#screen-plan .plan-header-actions > .actions { grid-column:3; grid-row:1; align-self:start; justify-self:end; margin:.2rem 0 0; }
+#screen-plan > .screen-command-bar > .rt-toolbar { grid-column:1 / -1; grid-row:2; margin:0; justify-content:center; gap:.5rem; }
+@media (max-width:600px) {
+  #screen-plan > .screen-command-bar { grid-template-columns:minmax(0,1fr) auto; gap:.3rem; }
+  #screen-plan #plan-heading { grid-column:1 / -1; }
+  #screen-plan .plan-header-actions > .actions { grid-column:2; grid-row:2; margin:0; }
+  #screen-plan > .screen-command-bar > .rt-toolbar { grid-column:1; }
+  #screen-plan > .screen-command-bar > .rt-toolbar button { padding:.35rem .45rem; font-size:.8rem; }
+}
+#screen-plan #plan-heading .plan-counts { font-size:.75em; font-weight:600; white-space:nowrap; }
+
+/* Shared page presentation: centered yellow headings, centered introductions, right-hand commands. */
+main .screen h2, main .screen h3, main .screen h4, dialog h2, dialog h3 {
+  color:#ffd700;
+  text-align:center;
+}
+.screen > p,
+.screen-command-bar > p,
+.screen .movement-comment,
+#rt-pdf-instructions, #rt-print-status { text-align:center; }
+.screen-header.screen-command-bar { justify-content:flex-end; }
+.screen-command-bar .screen-title {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr) 34px;
+  align-items:center;
+  gap:.5rem;
+}
+.screen-command-bar .screen-title h2 { grid-column:2; }
+.screen-command-bar .screen-title > button { grid-column:3; justify-self:end; }
+.screen-header.screen-command-bar .actions,
+.screen-command-bar > .actions,
+.screen-command-bar > .rt-toolbar,
+#screen-plan > .screen-command-bar > .rt-toolbar,
+#arb-reader .secondary-command-bar .rt-toolbar,
+.tournoi-header.secondary-command-bar > .actions,
+.dialog-command-bar .rt-toolbar,
+#rt-north-form > .rt-toolbar,
+#composition-overlay .modal-actions { justify-content:flex-end; }
+#screen-parcours .rt-parcours-toolbar { margin-left:auto; margin-right:0; justify-content:safe flex-end; }
+.screen-header.screen-command-bar .screen-center { justify-content:flex-end; }
+#screen-timer .timer-controls { align-self:flex-end; max-width:100%; align-items:flex-end; }
+#screen-timer .timer-input-row,
+#screen-timer .timer-quick-row,
+#screen-timer .timer-quick-below { justify-content:flex-end; }
+#composition-overlay .modal-actions .spacer { display:none; }
+@media print {
+  main .screen h2, main .screen h3, main .screen h4 { color:inherit; }
+}
+
+.tournoi-header .tournoi-header-center { justify-content:flex-end; }
+.arb-management > button { display:block; margin-left:auto; }
+
+/* Shared header row keeps both player lists aligned regardless of wrapped options. */
+#screen-joueurs .joueurs-wrapper {
+  display:grid;
+  grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  column-gap:1rem;
+  row-gap:.5rem;
+  align-items:start;
+}
+#screen-joueurs .col-liste-generale,
+#screen-joueurs .col-liste-tournoi { display:contents; }
+#screen-joueurs .col-liste-generale > .secondary-command-bar { grid-column:1; grid-row:1; align-self:stretch; align-content:start; margin-bottom:0; }
+#screen-joueurs .tournoi-header.secondary-command-bar { grid-column:2; grid-row:1; display:grid; grid-template-columns:minmax(0,1fr) 34px; align-self:stretch; align-content:start; margin-bottom:0; }
+#screen-joueurs .tournoi-header-center { grid-column:1; }
+#screen-joueurs .tournoi-header > .btn-delete-action { grid-column:2; grid-row:1; }
+#screen-joueurs .tournoi-header > .actions { grid-column:1 / -1; }
+#screen-joueurs .player-draw-actions { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; }
+#screen-joueurs #liste-joueurs { grid-column:1; grid-row:2; }
+#screen-joueurs #liste-joueurs-tournoi { grid-column:2; grid-row:2; }
+@media (max-width:700px) {
+  #screen-joueurs .joueurs-wrapper { display:flex; flex-direction:column; }
+  #screen-joueurs .col-liste-generale,
+  #screen-joueurs .col-liste-tournoi { display:block; width:100%; min-width:0; }
+}
+#screen-joueurs .player-draw-actions button { padding:.4rem .6rem; font-size:.9rem; white-space:nowrap; }
+
+#screen-soiree .screen-header.screen-command-bar > .screen-center { margin-right:auto; justify-content:flex-start; }
+
+#screen-joueurs .player-draw-actions {
+  flex-wrap:nowrap;
+  justify-content:flex-start;
+  overflow-x:auto;
+  max-width:100%;
+  min-width:0;
+  padding:.25rem 0 .45rem;
+}
+#screen-joueurs .player-draw-actions > * { flex:0 0 auto; white-space:nowrap; margin:0; }
+#screen-joueurs .player-draw-actions > #btn-manual-composition-joueurs { margin-left:auto; }
+#screen-joueurs .player-draw-actions > #btn-tirage {
+  background:#ffd700;
+  color:#102033;
+  border:2px solid #ffe76b;
+  font-weight:800;
+  box-shadow:0 2px 8px #ffd70030;
+}
+#screen-joueurs .player-draw-actions > #btn-tirage:hover { background:#ffe76b; }
+#screen-joueurs .player-draw-actions > #btn-tirage:disabled { opacity:.5; box-shadow:none; }
+
+/* Equal side columns keep the player-page title centered beside its settings. */
+#screen-joueurs > .screen-header.screen-command-bar {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);
+  align-items:center;
+}
+#screen-joueurs > .screen-header > .screen-title { grid-column:2; grid-row:1; display:block; min-width:0; }
+#screen-joueurs > .screen-header > .screen-title h2 { display:block; width:100%; margin:0; }
+#screen-joueurs > .screen-header > .screen-actions {
+  grid-column:3;
+  grid-row:1;
+  display:flex;
+  flex-wrap:nowrap;
+  justify-content:flex-end;
+  gap:.65rem;
+  min-width:0;
+}
+#screen-joueurs .screen-actions .header-nb-parties { margin:0; gap:.3rem; font-size:.85rem; white-space:nowrap; }
+#screen-joueurs .screen-actions .nb-parties-control { margin-left:0; }
+@media (max-width:1100px) {
+  #screen-joueurs > .screen-header.screen-command-bar { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); }
+  #screen-joueurs .screen-actions .header-nb-parties { flex-direction:column; gap:.1rem; font-size:.75rem; }
+}
+@media (max-width:600px) {
+  #screen-joueurs > .screen-header.screen-command-bar { grid-template-columns:minmax(0,1fr); }
+  #screen-joueurs > .screen-header > .screen-title { grid-column:1; }
+  #screen-joueurs > .screen-header > .screen-actions { grid-column:1; grid-row:2; }
+  #screen-joueurs .screen-actions .header-nb-parties { flex-direction:row; }
+}
+
+#screen-joueurs .liste-generale-controls .form-add-joueur { flex:0 1 auto; }
+#screen-joueurs .liste-generale-controls .input-search-joueur {
+  width:15ch;
+  flex:0 1 15ch;
+  min-width:0;
+  max-width:100%;
+}
+
+#screen-joueurs .col-liste-generale > .secondary-command-bar {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr) 34px;
+  align-items:center;
+}
+#screen-joueurs .col-liste-generale > .secondary-command-bar > h3 { grid-column:2; grid-row:1; }
+#screen-joueurs #btn-vider-liste-generale { grid-column:3; grid-row:1; justify-self:end; }
+#screen-joueurs .liste-generale-controls { grid-column:1 / -1; width:100%; }
+
+#screen-joueurs .liste-generale-controls { justify-content:flex-start; margin-left:0; }
+
+/* Keep each list title and its delete action together as a centered group. */
+#screen-joueurs .col-liste-generale > .secondary-command-bar {
+  grid-template-columns:minmax(0,1fr) max-content 34px minmax(0,1fr);
+  column-gap:.3rem;
+}
+#screen-joueurs .col-liste-generale > .secondary-command-bar::before {
+  content:'';
+  grid-column:1;
+  grid-row:1;
+  justify-self:end;
+  width:34px;
+}
+#screen-joueurs .col-liste-generale > .secondary-command-bar > h3 { grid-column:2; }
+#screen-joueurs #btn-vider-liste-generale { grid-column:3; justify-self:start; }
+#screen-joueurs .liste-generale-controls { grid-column:1 / -1; }
+#screen-joueurs .tournoi-header.secondary-command-bar {
+  grid-template-columns:minmax(0,1fr) max-content 34px minmax(0,1fr);
+  column-gap:.3rem;
+}
+#screen-joueurs .tournoi-header-center { grid-column:2; }
+#screen-joueurs .tournoi-header > .btn-delete-action { grid-column:3; justify-self:start; }
+
+#screen-joueurs > .screen-header > .screen-actions { gap:3rem; }
+@media (max-width:600px) {
+  #screen-joueurs > .screen-header > .screen-actions { gap:2rem; }
+}
+
+@media (max-width:800px) {
+  #screen-joueurs > .screen-header.screen-command-bar { grid-template-columns:minmax(0,1fr); }
+  #screen-joueurs > .screen-header > .screen-title { grid-column:1; }
+  #screen-joueurs > .screen-header > .screen-actions { grid-column:1; grid-row:2; }
+  #screen-joueurs .screen-actions .header-nb-parties { flex-direction:row; }
+}

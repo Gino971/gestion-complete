@@ -89,14 +89,13 @@ app.whenReady().then(async () => {
         if(r.right>box.right+1 || r.left<box.left-1)issues.push(id+' last player inaccessible')
         list.scrollLeft=0
       }
-      for(const id of ['rt-pdf-dialog','rt-north-dialog']){
+      for(const id of ['rt-pdf-dialog']){
         const dialog=document.getElementById(id),filler=document.createElement('div');filler.style.height='1400px'
-        if(id==='rt-pdf-dialog')dialog.append(filler)
-        else document.getElementById('rt-north-fields').append(filler)
+        dialog.append(filler)
         dialog.showModal();await wait()
         for(const offset of [0,350]){
           dialog.scrollTop=offset;await wait()
-          const button=dialog.querySelector(id==='rt-pdf-dialog'?'#rt-pdf-close':'#rt-north-cancel')
+          const button=dialog.querySelector('#rt-pdf-close')
           const r=button.getBoundingClientRect(),box=dialog.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
           if(r.top<box.top || r.bottom>box.bottom || !button.contains(at))issues.push(id+' commands not visible at scroll '+offset)
         }
@@ -117,7 +116,7 @@ app.whenReady().then(async () => {
     })()`)
     failures.push(...otherIssues)
     if (failures.length) throw new Error([...new Set(failures)].join('\n'))
-    console.log('PASS: result tables, recap details, player lists and PDF, North and composition dialog commands remain accessible during scrolling.')
+    console.log('PASS: result tables, recap details, player lists and PDF and composition dialog commands remain accessible during scrolling.')
     app.exit(0)
   } catch (error) { console.error(error);app.exit(1) }
 })

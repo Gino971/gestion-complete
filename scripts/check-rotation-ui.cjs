@@ -176,7 +176,7 @@ app.whenReady().then(async ()=>{
       assert(document.getElementById('rt-summary').textContent.includes('2 manche(s)'),'regular round count includes serpentin')
       localStorage.removeItem('validated_manches_data');document.getElementById('cb-serpentin').checked=false
     })()`)
-    // A real constrained draw starts from a separate twelve-player tournament.
+    // A real unconstrained draw starts from a separate twelve-player tournament.
     await new Promise(resolve=>setTimeout(resolve, 1000))
     const twelve = Array.from({ length: 12 }, (_, i)=>'Nord test ' + (i + 1))
     await win.webContents.executeJavaScript(`(async()=>{
@@ -212,28 +212,17 @@ app.whenReady().then(async ()=>{
       document.getElementById('rt-pdf-close').click()
       document.getElementById('cb-serpentin').checked=false
     })()`)
-    const northResult = await win.webContents.executeJavaScript(`(async()=>{
-      const assert=(ok,text)=>{if(!ok)throw new Error(text)}
+    await win.webContents.executeJavaScript(`(async()=>{
+      if(document.getElementById('rt-north-enabled') || document.getElementById('rt-north-dialog'))throw Error('Manual North controls still present')
       window.AudioContext=undefined
-      document.getElementById('rt-north-enabled').checked=true
       document.getElementById('liste-joueurs-tournoi').replaceChildren()
-      document.getElementById('btn-tirage').click();await new Promise(r=>setTimeout(r,200))
-      assert(document.getElementById('rt-north-dialog').open,'North dialog did not open: '+document.getElementById('custom-dialog-message').textContent+' / roster: '+JSON.stringify(await (await import('./api.js')).loadJoueursTournoi()))
-      const fields=[...document.querySelectorAll('#rt-north-fields select')]
-      assert(fields.length===3,'North selectors do not match table count')
-      fields[0].value='Nord test 12';fields[1].value='Nord test 1'
-      document.getElementById('rt-north-form').dispatchEvent(new Event('submit',{cancelable:true}))
-      await new Promise(r=>setTimeout(r,700))
+      document.getElementById('btn-tirage').click();await new Promise(r=>setTimeout(r,900))
       const app=await import(document.querySelector('script[type="module"][src^="app.js"]').src)
-      const first=Object.values(app.dernierDictRotations)[0]
-      assert(first[0].joueurs[0].nom==='Nord test 12','first North assignment lost')
-      assert(first[1].joueurs[0].nom==='Nord test 1','second North assignment lost')
-      return true
+      if(Object.values(app.dernierDictRotations)[0].flatMap(table=>table.joueurs).length!==12)throw Error('Ununconstrained draw lost players')
     })()`)
-    if (!northResult) throw new Error('Constrained draw failed')
     if (alerts.length) throw new Error('Unexpected alerts: ' + alerts.join(' | '))
     if (errors.length) throw new Error(errors.join('\n'))
-    console.log('PASS: startup, exchanges, undo/redo, encounters, itineraries, 6 fascicules, TXT/PDF import, accent search, archives, scored-round locks, round-count changes, reload persistence, backup restore, constrained draw')
+    console.log('PASS: startup, exchanges, undo/redo, encounters, itineraries, 6 fascicules, TXT/PDF import, accent search, archives, scored-round locks, round-count changes, reload persistence, backup restore, unconstrained draw')
     app.exit(0)
   } catch (error){console.error(error);console.error(errors);app.exit(1)}
 })

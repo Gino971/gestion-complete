@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { calculRotationsRainbow, getMovementInfo } from '../frontend/rotations.js'
-import { optimizePlan, exchange, encounters, itinerary, constrainNorth, clone, signature } from '../frontend/rotation-tools/core.js'
+import { optimizePlan, exchange, encounters, itinerary, clone, signature } from '../frontend/rotation-tools/core.js'
 import { createTrackingSheetsPdf } from '../frontend/rotation-tools/print-pdf.js'
 import { PDFDocument } from '../frontend/rotation-tools/vendor/pdf-lib.esm.min.js'
 
@@ -53,14 +53,6 @@ test('encounters include exempts, omit morts and count each pair once', ()=>{
   assert.equal(result.stats.get('Joueur 1').pairs.get('Joueur 5'), 2)
   assert.deepEqual(result.totals, [0, 13])
   assert.equal(result.stats.get('Autre 1').mort, 2)
-})
-test('North constraints can cross-swap without losing any player', ()=>{
-  const base = players(12), tables = calculRotationsRainbow(base, 1)['Manche 1']
-  const result = constrainNorth(base, clone(tables), { 1: 'Joueur 5', 2: 'Joueur 1', 3: 'Joueur 10' })
-  const plan = calculRotationsRainbow(result, 1)
-  assert.deepEqual(plan['Manche 1'].map(t=>t.joueurs[0].nom), ['Joueur 5', 'Joueur 1', 'Joueur 10'])
-  validate(plan, 12)
-  assert.throws(()=>constrainNorth(base, clone(tables), { 1: 'Joueur 5', 2: 'Joueur 5' }))
 })
 test('itinerary handles excluded and pending rounds', ()=>{
   assert.deepEqual(itinerary({ 'Manche 1': [], 'Manche 2': [] }, 'A', ['A']), [{ round: 'Manche 1', excluded: true, pending: false }, { round: 'Manche 2', excluded: false, pending: true }])

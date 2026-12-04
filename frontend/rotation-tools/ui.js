@@ -1,4 +1,4 @@
-import { clone, signature, optimizePlan, exchange, encounters, itinerary, isMort, constrainNorth, encounterPlan } from './core.js'
+import { clone, signature, optimizePlan, exchange, encounters, itinerary, isMort, encounterPlan } from './core.js'
 import { createTrackingSheetsPdf } from './print-pdf.js'
 import { initLibrary, readLibrary, writeLibrary } from './library.js'
 
@@ -266,34 +266,6 @@ export function initRotationTools (api) {
     prepare, render,
     reset (){history = null;localStorage.removeItem(STORE)},
     async export (){return { history, library: await readLibrary() }},
-    async restore (data){if (data?.library) await writeLibrary(data.library);history = null;localStorage.removeItem(STORE);if (data?.history?.current && data.history.source && Array.isArray(data.history.undo) && Array.isArray(data.history.redo)){history = clone(data.history);persist()}},
-    async configureNorth (players, tables) {
-      if (!$('rt-north-enabled').checked) return players
-      tables = Object.values(optimizePlan({ 'Manche 1': tables }))[0]
-      const dialog = $('rt-north-dialog'), fields = $('rt-north-fields');fields.replaceChildren()
-      const active = tables.flatMap(t=>t.joueurs).filter(p=>!isMort(p))
-      for (const table of tables) {
-        if (isMort(table.joueurs[0])) continue
-        const label = document.createElement('label');label.textContent = `Nord · Table ${table.table}`
-        const select = document.createElement('select');select.dataset.table = table.table;select.append(new Option('Au hasard', ''))
-        active.forEach(p=>select.append(new Option(p.nom, p.nom)));label.append(select);fields.append(label)
-      }
-      $('rt-north-error').textContent = ''
-      return new Promise(resolve=>{
-        const finish = ()=>{dialog.removeEventListener('close', onClose);resolve(players)}
-        const onClose = ()=>finish()
-        dialog.addEventListener('close', onClose)
-        $('rt-north-form').onsubmit = event=>{
-          event.preventDefault()
-          try {
-            const assignments = Object.fromEntries([...fields.querySelectorAll('select')].map(el=>[el.dataset.table, el.value]))
-            const result = constrainNorth(players, clone(tables), assignments)
-            dialog.removeEventListener('close', onClose);dialog.close();resolve(result)
-          } catch (error){$('rt-north-error').textContent = error.message}
-        }
-        $('rt-north-cancel').onclick = ()=>dialog.close()
-        dialog.showModal()
-      })
-    }
+    async restore (data){if (data?.library) await writeLibrary(data.library);history = null;localStorage.removeItem(STORE);if (data?.history?.current && data.history.source && Array.isArray(data.history.undo) && Array.isArray(data.history.redo)){history = clone(data.history);persist()}}
   }
 }
