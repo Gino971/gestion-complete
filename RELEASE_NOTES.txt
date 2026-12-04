@@ -1,7 +1,12 @@
-Gestion Tournoi Tarot 1.1.11
+Gestion Tournoi Tarot 1.1.12
 
-- Nom de l’application et de son exécutable corrigé dans les installateurs : Gestion Tournoi Tarot, avec espaces et majuscules.
-- Identifiant et dossier de données conservés pour retrouver les joueurs, scores et réglages existants.
-- Fonctionnalités identiques à la version 1.1.10.
+- Nouvel onglet Impressions avec bibliothèque de PDF conservés dans le dossier de données de l’application.
+- Tableau compact sur une demi-page : clic sur le nom pour ouvrir le PDF, corbeille pour supprimer.
+- Aperçu de la première page au survol, sans ouvrir de fenêtre ni lancer d’impression.
+- Ouverture dans le lecteur PDF habituel sur Mac et Windows pour imprimer depuis celui-ci.
+- Recherche, ajout multiple de PDF et accès au dossier des documents.
+- PDF inclus dans la sauvegarde et la restauration générales ; liste des joueurs seule inchangée.
+- Stockage local dans le navigateur pour les versions web.
+- Aide actualisée.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

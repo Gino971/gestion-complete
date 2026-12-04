@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
     for (const width of (process.argv.includes('--plan-only') ? [390] : [1440, 1024, 794, 650, 390])) {
       win.setSize(width, 900)
       await new Promise(resolve => setTimeout(resolve, 100))
-      for (const screen of ['joueurs', 'feuille', 'plan', 'soiree', 'classement', 'cognin', 'recap', 'timer', 'rencontres', 'parcours', 'arbitrage', 'aide']) {
+      for (const screen of ['joueurs', 'feuille', 'plan', 'soiree', 'classement', 'cognin', 'recap', 'timer', 'rencontres', 'parcours', 'arbitrage', 'impressions', 'aide']) {
         const result = await win.webContents.executeJavaScript(`(async()=>{
           const screen=${JSON.stringify(screen)},issues=[]
           document.querySelector('[data-screen="'+screen+'"]').click()
@@ -87,7 +87,7 @@ app.whenReady().then(async () => {
         })()`)
         failures.push(...result.map(message => `${width}px / ${screen}: ${message}`))
       }
-      console.log(`Checked all 12 screens at ${width}px`)
+      console.log(`Checked all 13 screens at ${width}px`)
     }
     for (const width of [1440, 1024, 650]) {
       win.setSize(width, 900)

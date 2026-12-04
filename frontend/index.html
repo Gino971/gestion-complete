@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.11">
+  <link rel="manifest" href="manifest.json?v=1.1.12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.11" />
+  <link rel="stylesheet" href="style.css?v=1.1.12" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.11">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.12">
 </head>
 <body>
   <header>
@@ -66,6 +66,7 @@
         <span class="nav-label">Timer</span>
       </button>
       <button type="button" data-screen="parcours" title="Parcours et fiches des joueurs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span class="nav-label">Fiches</span></button>
+      <button type="button" data-screen="impressions" title="Documents à imprimer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg><span class="nav-label">Impressions</span></button>
       <button type="button" data-screen="arbitrage" title="Bibliothèque d’arbitrage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16M5 21h14M3 7l9-3 9 3M5 7l-3 7h6Zm14 0-3 7h6Z"/></svg><span class="nav-label">Arbitrage</span></button>
       <button type="button" data-screen="aide" title="Aide">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z"/></svg>
@@ -504,6 +505,21 @@
       </div>
     </section>
 
+    <section id="screen-impressions" class="screen hidden">
+      <div class="screen-command-bar"><h2>Impressions</h2>
+        <p>Conservez vos PDF pour les retrouver et les imprimer.</p>
+        <div class="actions print-doc-toolbar">
+          <label>Rechercher <input id="print-doc-search" type="search" placeholder="Nom du document" /></label>
+          <button type="button" id="print-doc-folder" class="btn-secondary">Ouvrir le dossier</button>
+          <button type="button" id="print-doc-add" class="btn-primary">Ajouter des PDF</button>
+          <input id="print-doc-files" class="hidden" type="file" accept="application/pdf,.pdf" multiple />
+        </div>
+      </div>
+      <p id="print-doc-status" role="status" aria-live="polite"></p>
+      <div class="print-doc-layout"><div class="print-doc-table-wrapper"><table class="print-doc-table" aria-label="Documents PDF"><thead><tr><th scope="col">Document</th><th scope="col">Taille</th><th scope="col">Ajouté le</th><th scope="col">Actions</th></tr></thead><tbody id="print-doc-list"></tbody></table></div></div>
+
+    </section>
+
     <section id="screen-aide" class="screen hidden">
       <div class="aide-container">
         <h2>❓ Aide — Gestion Tournoi Tarot</h2>
@@ -580,6 +596,10 @@
           <p>Les données sont aussi sauvegardées automatiquement en local sur votre ordinateur.</p>
         </div>
 
+        <div class="aide-section"><h3>Impressions</h3>
+          <p>Ajoutez un ou plusieurs PDF dans l’onglet <strong>Impressions</strong>. Recherchez vos documents ou supprimez-les avec la corbeille. Survolez le nom pour voir un aperçu de la première page. Cliquez sur le nom du document pour ouvrir le fichier dans votre lecteur habituel sur Mac et Windows : imprimez-le ensuite depuis ce lecteur, sans passer par un aperçu ou une autorisation d’impression dans Gestion. Dans le navigateur, le PDF s’ouvre dans un nouvel onglet.</p>
+          <p>Dans l’application installée, les PDF sont copiés dans un dossier de données conservé lors des mises à jour. <strong>Ouvrir le dossier</strong> permet de le consulter. Dans le navigateur, les PDF sont stockés localement. La sauvegarde générale inclut ces documents ; la sauvegarde des joueurs seuls ne les modifie pas.</p>
+        </div>
         <div class="aide-section aide-footer">
           <p>Les données du navigateur et celles de l’application installée sont indépendantes. Utilisez une sauvegarde générale pour les transférer. Dans l’application installée, les fichiers de données se trouvent ici :</p>
           <ul>
@@ -597,7 +617,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.11"></script>
+  <script type="module" src="app.js?v=1.1.12"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>

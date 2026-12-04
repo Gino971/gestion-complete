@@ -46,6 +46,23 @@ function createWindow () {
 
 // --- Gestion des fichiers locaux (remplace le serveur Python) ---
 
+const PRINT_DOCUMENTS_DIR = path.join(app.getPath('userData'), 'Documents impressions')
+const printDocuments = require('./print-documents.cjs').createPrintDocumentStore(PRINT_DOCUMENTS_DIR)
+let documentOperation = Promise.resolve()
+ipcMain.handle('print-documents', (_event, { action, payload } = {}) => {
+  const operations = {
+    list: () => printDocuments.list(), add: () => printDocuments.add(payload),
+    read: () => printDocuments.read(payload), rename: () => printDocuments.rename(payload),
+    remove: () => printDocuments.remove(payload), restore: () => printDocuments.restore(payload),
+    open: async () => { const error = await shell.openPath(await printDocuments.filePath(payload));if (error) throw new Error('Impossible d’ouvrir le lecteur PDF : ' + error) },
+    folder: async () => { await fs.promises.mkdir(PRINT_DOCUMENTS_DIR, { recursive: true });return shell.openPath(PRINT_DOCUMENTS_DIR) }
+  }
+  if (!Object.hasOwn(operations, action)) throw new Error('Action indisponible.')
+  const result = documentOperation.then(operations[action])
+  documentOperation = result.catch(() => {})
+  return result
+})
+
 const DATA_DIR = path.join(app.getPath('userData'), 'data')
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true })

@@ -5,6 +5,11 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gestion-ui-'))
 app.setPath('userData', profile)
 const data = new Map(), errors = [], alerts = []
+const documents = require('../print-documents.cjs').createPrintDocumentStore(path.join(profile, 'Documents impressions'))
+ipcMain.handle('print-documents', (_, { action, payload }) => {
+  if (!['list', 'add', 'read', 'rename', 'remove', 'restore'].includes(action)) throw Error('Unsupported document action')
+  return documents[action](payload)
+})
 for (const name of ['read-data', 'write-data', 'show-alert-dialog', 'show-confirm-dialog', 'show-choice-dialog', 'get-paths', 'save-backup', 'save-tracking-pdf', 'tracking-printers', 'print-tracking-pdf']) ipcMain.handle(name, (_, arg)=>{
   if (name === 'tracking-printers') return data.get('noPrinters') ? [] : [{ name: 'Canon_MG3000_series', displayName: 'Canon MG3000', isDefault: true }]
   if (name === 'print-tracking-pdf'){if (Buffer.from(arg.bytes).subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid tracking PDF');data.set('trackingPrint', arg);return { submitted: true, job: 'Canon_MG3000_series-42' }}

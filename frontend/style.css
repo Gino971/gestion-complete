@@ -2620,3 +2620,26 @@ nav button.timer-nav-flash {
   margin-right: .25em;
   flex-shrink: 0;
 }
+
+.print-doc-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.print-doc-table-wrapper { overflow-x: auto; min-width: 0; }
+@media (max-width: 700px) { .print-doc-layout { grid-template-columns: minmax(0, 1fr); } }
+.print-doc-table { width: 100%; }
+.print-doc-table th { text-align: left; }
+.print-doc-table td { vertical-align: middle; }
+.print-doc-table td:first-child { width: 100%; min-width: 160px; overflow-wrap: anywhere; }
+.print-doc-link { color: #e2e8f0; text-decoration: none; }
+.print-doc-link:hover, .print-doc-link:focus-visible { color: #ffd700; text-decoration: underline; }
+.print-doc-table td:not(:first-child) { white-space: nowrap; }
+.print-doc-actions { display: flex; align-items: center; gap: .5rem; justify-content: flex-end; }
+.print-doc-actions button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 6px; }
+.print-doc-actions svg { width: 22px; height: 22px; }
+.print-doc-empty { text-align: center; }
+@media (max-width: 600px) { .print-doc-toolbar label { width: 100%; } .print-doc-toolbar input { min-width: 0; width: 100%; } }
+
+.print-doc-hover { position: fixed; z-index: 2000; width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; padding: .65rem; border: 1px solid #406080; border-radius: 10px; background: #101d31; color: #e2e8f0; box-shadow: 0 8px 30px #0009; pointer-events: none; }
+.print-doc-hover[hidden] { display: none; }
+.print-doc-hover strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.print-doc-hover p { margin: .4rem 0; font-size: .85rem; }
+.print-doc-hover img { display: block; max-width: 100%; max-height: min(440px, calc(100vh - 110px)); width: auto; height: auto; margin: auto; background: white; }
+.print-doc-hover img[hidden] { display: none; }

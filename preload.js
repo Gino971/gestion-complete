@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  printDocuments: (action, payload) => ipcRenderer.invoke('print-documents', { action, payload }),
   readData: (key) => ipcRenderer.invoke('read-data', key),
   writeData: (key, data) => ipcRenderer.invoke('write-data', { key, data }),
   quitApp: () => ipcRenderer.invoke('quit-app'),

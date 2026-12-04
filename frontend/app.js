@@ -1,3 +1,5 @@
+import { initPrintDocuments } from './lib/print-documents.js'
+import { exportPrintDocuments, restorePrintDocuments } from './lib/print-documents-store.js'
 import { distributionChoices } from './lib/distribution-choices.js'
 import { extraPartyCount, resizeTableParties } from './lib/five-player-parties.js'
 import { initTooltips } from './lib/tooltips.js'
@@ -24,15 +26,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.11'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.11'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.11'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.11'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.11'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.11'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.11'
-import { initComposition } from './lib/composition.js?v=1.1.11'
-import initTimer from './timer.js?v=1.1.11'
+} from './api.js?v=1.1.12'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.12'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.12'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.12'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.12'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.12'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.12'
+import { initComposition } from './lib/composition.js?v=1.1.12'
+import initTimer from './timer.js?v=1.1.12'
 
 let rotationTools
 let rotationScoresReady
@@ -68,7 +70,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.11'
+const APP_VERSION = '1.1.12'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -5860,6 +5862,7 @@ async function collectBackupData (scope) {
   } : {
     dateExport: new Date().toISOString(),
     backupType: 'general',
+    printDocuments: await exportPrintDocuments(),
     recap: await getRecap(),
     classement: await getClassement(),
     joueurs,
@@ -5991,6 +5994,8 @@ async function applyRestore (json, scope = 'general') {
     renderListeTournoi()
     await renderListeGenerale()
   }
+
+  if (json.printDocuments) await restorePrintDocuments(json.printDocuments)
 
   if (json.rotationTools) {
     await rotationTools.restore(json.rotationTools)
@@ -7237,6 +7242,7 @@ btnFinTournoi.addEventListener('click', async () => {
   }
 });
 
+initPrintDocuments({ notify: showAlert, confirm: askConfirm })
 initTooltips()
 rotationTools = initRotationTools({
   get: () => dernierDictRotations,
