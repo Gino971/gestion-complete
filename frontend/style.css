@@ -2635,7 +2635,6 @@ nav button.timer-nav-flash {
 .print-doc-actions button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 6px; }
 .print-doc-actions svg { width: 22px; height: 22px; }
 .print-doc-empty { text-align: center; }
-@media (max-width: 600px) { .print-doc-toolbar label { width: 100%; } .print-doc-toolbar input { min-width: 0; width: 100%; } }
 
 .print-doc-hover { position: fixed; z-index: 2000; width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; padding: .65rem; border: 1px solid #406080; border-radius: 10px; background: #101d31; color: #e2e8f0; box-shadow: 0 8px 30px #0009; pointer-events: none; }
 .print-doc-hover[hidden] { display: none; }

@@ -1,12 +1,9 @@
-Gestion Tournoi Tarot 1.1.12
+Gestion Tournoi Tarot 1.1.13
 
-- Nouvel onglet Impressions avec bibliothèque de PDF conservés dans le dossier de données de l’application.
-- Tableau compact sur une demi-page : clic sur le nom pour ouvrir le PDF, corbeille pour supprimer.
-- Aperçu de la première page au survol, sans ouvrir de fenêtre ni lancer d’impression.
-- Ouverture dans le lecteur PDF habituel sur Mac et Windows pour imprimer depuis celui-ci.
-- Recherche, ajout multiple de PDF et accès au dossier des documents.
-- PDF inclus dans la sauvegarde et la restauration générales ; liste des joueurs seule inchangée.
-- Stockage local dans le navigateur pour les versions web.
-- Aide actualisée.
+- Suppression du champ de recherche dans l’onglet Impressions.
+- Aide complétée : ajout et ouverture des PDF, aperçu au survol, impression depuis le lecteur, suppression et accès au dossier.
+- Explications sur les stockages distincts du navigateur et de l’application installée.
+- Procédures de transfert des PDF seuls et de sauvegarde/restauration générale.
+- Documents existants et données conservés.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

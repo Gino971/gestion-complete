@@ -61,8 +61,7 @@ app.whenReady().then(async () => {
       card=document.querySelector('.print-doc-row');card.querySelector('.print-doc-link').click();await wait()
       assert(opened===1 && openedUrl?.startsWith('blob:'),'Browser PDF did not open in a new tab')
       assert(JSON.stringify(Array.from(new Uint8Array(await(await fetch(openedUrl)).arrayBuffer())))===JSON.stringify(Array.from(original)),'Opening changed the original PDF')
-      const query=document.getElementById('print-doc-search');query.value='absent';query.dispatchEvent(new Event('input'));await wait();assert(!document.querySelector('.print-doc-row'),'Search does not filter documents')
-      query.value='';query.dispatchEvent(new Event('input'));await wait()
+      assert(!document.getElementById('print-doc-search'),'Document search should be removed')
     })()`)
     await win.reload();await new Promise(r => setTimeout(r, 800))
     const retained = await win.webContents.executeJavaScript("(async()=>{const store=await import('./lib/print-documents-store.js');const docs=await store.listPrintDocuments();return docs.length===1 && docs[0].title==='Document renommé'})()")
@@ -70,7 +69,7 @@ app.whenReady().then(async () => {
     await win.webContents.executeJavaScript("document.querySelector('[data-screen=impressions]').click()")
     await new Promise(resolve => setTimeout(resolve, 300))
     fs.writeFileSync('/private/tmp/gestion-print-documents-ui.png', (await win.webContents.capturePage()).toPNG())
-    console.log('PASS: PDF import, invalid-file rejection, rename, backup/restore, search, hover thumbnail pixels and dismissal, external PDF opening on Mac/Windows, original-byte browser opening, reload persistence. No physical print sent.')
+    console.log('PASS: PDF import, invalid-file rejection, rename, backup/restore, hover thumbnail pixels and dismissal, external PDF opening on Mac/Windows, original-byte browser opening, reload persistence. No physical print sent.')
     app.exit(0)
   } catch (error) { console.error(error);app.exit(1) }
 })

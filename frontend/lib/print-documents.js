@@ -37,12 +37,11 @@ export function initPrintDocuments ({ notify, confirm }) {
   }
   async function refresh () {
     hover.hide()
-    const all = await listPrintDocuments(), query = $('print-doc-search').value.trim().toLocaleLowerCase('fr')
-    const documents = all.filter(d => (d.title + ' ' + d.filename).toLocaleLowerCase('fr').includes(query)).sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }))
+    const documents = (await listPrintDocuments()).sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }))
     const list = $('print-doc-list');list.replaceChildren()
-    status(`${all.length} document${all.length > 1 ? 's' : ''} enregistré${all.length > 1 ? 's' : ''}${query ? ` · ${documents.length} résultat(s)` : ''}`)
+    status(`${documents.length} document${documents.length > 1 ? 's' : ''} enregistré${documents.length > 1 ? 's' : ''}`)
     if (!documents.length) {
-      const empty = document.createElement('tr'), cell = document.createElement('td');cell.colSpan = 4;cell.className = 'print-doc-empty';cell.textContent = all.length ? 'Aucun document ne correspond à la recherche.' : 'Ajoutez vos PDF pour les retrouver et les imprimer ici.';empty.append(cell);list.append(empty)
+      const empty = document.createElement('tr'), cell = document.createElement('td');cell.colSpan = 4;cell.className = 'print-doc-empty';cell.textContent = 'Ajoutez vos PDF pour les retrouver et les imprimer ici.';empty.append(cell);list.append(empty)
     }
     for (const d of documents) {
       const card = document.createElement('tr');card.className = 'print-doc-row';card.dataset.id = d.id
@@ -69,7 +68,6 @@ export function initPrintDocuments ({ notify, confirm }) {
       if (errors.length) notify(errors.join('\n'))
     } finally { $('print-doc-files').value = '';$('print-doc-add').disabled = false }
   })
-  $('print-doc-search').oninput = () => refresh().catch(error => status(error.message))
   $('print-doc-folder').classList.toggle('hidden', !window.electronAPI?.printDocuments)
   $('print-doc-folder').onclick = run(() => window.electronAPI.printDocuments('folder'))
   document.querySelector('[data-screen="impressions"]').addEventListener('click', () => refresh().catch(error => status(error.message)))

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.12">
+  <link rel="manifest" href="manifest.json?v=1.1.13">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.12" />
+  <link rel="stylesheet" href="style.css?v=1.1.13" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.12">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.13">
 </head>
 <body>
   <header>
@@ -509,7 +509,6 @@
       <div class="screen-command-bar"><h2>Impressions</h2>
         <p>Conservez vos PDF pour les retrouver et les imprimer.</p>
         <div class="actions print-doc-toolbar">
-          <label>Rechercher <input id="print-doc-search" type="search" placeholder="Nom du document" /></label>
           <button type="button" id="print-doc-folder" class="btn-secondary">Ouvrir le dossier</button>
           <button type="button" id="print-doc-add" class="btn-primary">Ajouter des PDF</button>
           <input id="print-doc-files" class="hidden" type="file" accept="application/pdf,.pdf" multiple />
@@ -589,16 +588,25 @@
         <div class="aide-section">
           <h3>💾 Sauvegarde / Restauration</h3>
           <ul>
-            <li><strong>Sauvegarde générale</strong> : exporte les joueurs, les résultats, le tournoi en cours, les réglages, les parcours et la bibliothèque d’arbitrage dans un fichier JSON.</li>
+            <li><strong>Sauvegarde générale</strong> : exporte les joueurs, les résultats, le tournoi en cours, les réglages, les parcours, la bibliothèque d’arbitrage et les PDF d’Impressions dans un fichier JSON.</li>
             <li><strong>Liste des joueurs</strong> : exporte uniquement la liste générale pour la transférer sur un autre appareil.</li>
             <li><strong>Restauration</strong> : choisissez une restauration générale ou la liste des joueurs seule. Cette dernière conserve le tournoi et ses scores. Les anciens fichiers JSON restent acceptés.</li>
           </ul>
           <p>Les données sont aussi sauvegardées automatiquement en local sur votre ordinateur.</p>
         </div>
 
-        <div class="aide-section"><h3>Impressions</h3>
-          <p>Ajoutez un ou plusieurs PDF dans l’onglet <strong>Impressions</strong>. Recherchez vos documents ou supprimez-les avec la corbeille. Survolez le nom pour voir un aperçu de la première page. Cliquez sur le nom du document pour ouvrir le fichier dans votre lecteur habituel sur Mac et Windows : imprimez-le ensuite depuis ce lecteur, sans passer par un aperçu ou une autorisation d’impression dans Gestion. Dans le navigateur, le PDF s’ouvre dans un nouvel onglet.</p>
-          <p>Dans l’application installée, les PDF sont copiés dans un dossier de données conservé lors des mises à jour. <strong>Ouvrir le dossier</strong> permet de le consulter. Dans le navigateur, les PDF sont stockés localement. La sauvegarde générale inclut ces documents ; la sauvegarde des joueurs seuls ne les modifie pas.</p>
+        <div class="aide-section"><h3>Impressions — documents PDF</h3>
+          <ul>
+            <li><strong>Ajouter des PDF</strong> : sélectionnez un ou plusieurs fichiers (20 Mo maximum par PDF). Une copie est conservée ; le document d’origine n’est pas modifié.</li>
+            <li>Les documents sont présentés par ordre alphabétique dans un tableau sur une demi-page. <strong>Survolez le nom</strong> pour voir la première page ; <strong>cliquez sur le nom</strong> pour ouvrir le PDF.</li>
+            <li><strong>Imprimer</strong> : sur Mac et Windows, le PDF s’ouvre dans votre lecteur habituel. Utilisez ensuite sa commande d’impression. Dans le navigateur, le PDF s’ouvre dans un nouvel onglet ; si cette ouverture est bloquée, il est téléchargé.</li>
+            <li><strong>Corbeille</strong> : supprime la copie de la bibliothèque après confirmation, sans supprimer votre fichier d’origine.</li>
+            <li><strong>Ouvrir le dossier</strong>, dans l’application installée, affiche l’emplacement des PDF enregistrés dans le Finder ou l’Explorateur Windows. Gérez les ajouts et suppressions depuis l’onglet Impressions.</li>
+          </ul>
+          <h4>Conservation et transfert</h4>
+          <p>Les PDF de l’application installée sont conservés dans son dossier de données et restent disponibles après une mise à jour. Les PDF du navigateur sont conservés localement pour l’adresse du site et le navigateur utilisés. <strong>Les versions locale, publique et installée ne partagent pas automatiquement leurs documents.</strong></p>
+          <p>Pour transférer seulement les PDF, ouvrez-les depuis l’ancienne version, enregistrez-les avec le lecteur PDF, puis utilisez <strong>Ajouter des PDF</strong> dans la nouvelle version. Cette méthode conserve le tournoi et les scores de destination.</p>
+          <p>La <strong>sauvegarde générale</strong> inclut également les PDF. Sa restauration transfère les documents avec l’ensemble des données du tournoi et remplace les données correspondantes de destination. La sauvegarde ou restauration de la <strong>liste des joueurs seule</strong> ne modifie pas les PDF.</p>
         </div>
         <div class="aide-section aide-footer">
           <p>Les données du navigateur et celles de l’application installée sont indépendantes. Utilisez une sauvegarde générale pour les transférer. Dans l’application installée, les fichiers de données se trouvent ici :</p>
@@ -617,7 +625,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.12"></script>
+  <script type="module" src="app.js?v=1.1.13"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>
