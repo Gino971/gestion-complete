@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion complète — Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.6">
+  <link rel="manifest" href="manifest.json?v=1.1.7">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.6" />
+  <link rel="stylesheet" href="style.css?v=1.1.7" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.6">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.7">
 </head>
 <body>
   <header>
@@ -90,22 +90,34 @@
 
   <main>
 
-    <section id="screen-rencontres" class="screen hidden"><h2>Rencontres</h2><p>Répétitions de toutes les manches du plan, validées ou non, hors manche en serpentin.</p><p>Une répétition correspond à une nouvelle rencontre après la première : 3 manches ensemble donnent 2 répétitions.</p><p id="rt-summary" role="status"></p><div id="rt-encounters" class="rt-grid"></div></section>
-    <section id="screen-parcours" class="screen hidden"><h2>Parcours et fiches de suivi</h2>
-      <div class="rt-toolbar"><button id="rt-prev" type="button" aria-label="Joueur précédent">←</button><label>Joueur <select id="rt-player"><option value="">Tous les joueurs</option></select></label><button id="rt-next" type="button" aria-label="Joueur suivant">→</button></div>
-      <div class="rt-toolbar"><button type="button" id="rt-print-all">Imprimer toutes les fiches</button><button type="button" id="rt-print-one">Imprimer la sélection</button><button type="button" id="rt-pdf">PDF / Canon PRINT</button></div>
-      <p>Quatre fiches par page A4 portrait. Choisissez un joueur pour sa fiche individuelle, ou « Tous les joueurs ». Les scores et totaux sont à remplir sur papier.</p><div id="rt-itineraries" class="rt-grid"></div>
+    <section id="screen-rencontres" class="screen hidden"><div class="screen-command-bar"><h2>Rencontres</h2></div><p>Répétitions de toutes les manches du plan, validées ou non, hors manche en serpentin.</p><p>Une répétition correspond à une nouvelle rencontre après la première : 3 manches ensemble donnent 2 répétitions.</p><p id="rt-summary" role="status"></p><div id="rt-encounters" class="rt-grid"></div></section>
+    <section id="screen-parcours" class="screen hidden">
+      <div class="rt-parcours-header screen-command-bar">
+        <h2>Parcours et fiches de suivi</h2>
+        <div class="rt-toolbar rt-parcours-toolbar">
+          <button id="rt-prev" type="button" aria-label="Joueur précédent">←</button>
+          <label class="rt-player-choice">Joueur <select id="rt-player"><option value="">Tous les joueurs</option></select></label>
+          <button id="rt-next" type="button" aria-label="Joueur suivant">→</button>
+          <button type="button" id="rt-print-all" aria-label="Imprimer toutes les fiches">Imprimer toutes</button>
+          <button type="button" id="rt-print-one" aria-label="Imprimer la sélection">Imprimer la sélection</button>
+          <button type="button" id="rt-pdf">PDF / Canon PRINT</button>
+        </div>
+      </div>
+      <div id="rt-itineraries" class="rt-grid"></div>
     </section>
-    <section id="screen-arbitrage" class="screen hidden"><h2>Arbitrage</h2><p>Fédération Française de Tarot · Six fascicules intégrés · Consultation hors ligne</p>
+    <section id="screen-arbitrage" class="screen hidden"><div class="screen-command-bar"><h2>Arbitrage</h2><p>Fédération Française de Tarot · Six fascicules intégrés · Consultation hors ligne</p>
       <div class="rt-toolbar"><label>Rechercher dans les textes <input id="arb-query" type="search" placeholder="Renonce, poignée, faux écart…"></label><label>Document <select id="arb-filter"><option value="">Tous les documents</option></select></label></div>
-      <p id="arb-status" role="status" aria-live="polite">Ouvrez cet onglet pour consulter la bibliothèque.</p><div id="arb-results" class="rt-grid"></div>
-      <section id="arb-reader" hidden><h3 id="arb-reader-title"></h3><div class="rt-toolbar"><button id="arb-prev" type="button">← Page précédente</button><button id="arb-next" type="button">Page suivante →</button></div><pre id="arb-text" tabindex="0"></pre></section>
+</div>
+            <p id="arb-status" role="status" aria-live="polite">Ouvrez cet onglet pour consulter la bibliothèque.</p><div id="arb-results" class="rt-grid"></div>
+      <section id="arb-reader" hidden><div class="secondary-command-bar"><h3 id="arb-reader-title"></h3><div class="rt-toolbar"><button id="arb-prev" type="button">← Page précédente</button><button id="arb-next" type="button">Page suivante →</button></div></div>
+      <pre id="arb-text" tabindex="0"></pre></section>
       <details class="arb-management"><summary>Gérer la bibliothèque</summary><p>Les changements sont conservés sur cet ordinateur. Chaque document remplacé ou retiré reste accessible dans les archives. Utilisez la sauvegarde de Gestion pour les conserver avec vos données.</p><button id="arb-add" type="button">Ajouter un document</button><div id="arb-list"></div>
         <form id="arb-form" hidden><input type="hidden" id="arb-target"><label>Titre <input id="arb-title" required maxlength="180"></label><label>Document PDF ou TXT (10 Mo maximum) <input id="arb-file" type="file" accept=".pdf,.txt" required></label><p>Le PDF doit contenir du texte sélectionnable.</p><button type="submit">Enregistrer</button><button id="arb-cancel" type="button">Annuler</button></form>
         <details><summary>Archives des documents</summary><div id="arb-archives"></div></details>
       </details>
     </section>
-    <dialog id="rt-pdf-dialog"><h2>Fiches de suivi</h2><div class="rt-toolbar"><a id="rt-pdf-download">Enregistrer le PDF</a><button type="button" id="rt-pdf-share" hidden>Partager le PDF</button><button type="button" id="rt-pdf-print">Imprimer</button><button type="button" id="rt-pdf-close">Fermer</button></div><div id="rt-printer-controls" class="rt-toolbar" hidden><label>Imprimante <select id="rt-printer"></select></label><label>Copies <input id="rt-print-copies" type="number" min="1" max="99" value="1"></label><button id="rt-printers-refresh" type="button">Actualiser les imprimantes</button><span>A4 · Portrait · Recto · Taille réelle</span></div><p id="rt-print-status" role="status" aria-live="polite"></p><p id="rt-pdf-instructions">Pour Canon PRINT, partagez le PDF ou ouvrez le fichier enregistré dans l’application d’impression.</p><div id="rt-pdf-preview" hidden><p id="rt-pdf-page-count" role="status"></p><canvas id="rt-pdf-canvas" aria-label="Aperçu de la première page des fiches"></canvas></div><iframe id="rt-pdf-frame" title="Aperçu des fiches de suivi"></iframe></dialog>
+    <dialog id="rt-pdf-dialog"><div class="dialog-command-bar"><h2>Fiches de suivi</h2><div class="rt-toolbar"><a id="rt-pdf-download">Enregistrer le PDF</a><button type="button" id="rt-pdf-share" hidden>Partager le PDF</button><button type="button" id="rt-pdf-print">Imprimer</button><button type="button" id="rt-pdf-close">Fermer</button></div><div id="rt-printer-controls" class="rt-toolbar" hidden><label>Imprimante <select id="rt-printer"></select></label><label>Copies <input id="rt-print-copies" type="number" min="1" max="99" value="1"></label><button id="rt-printers-refresh" type="button">Actualiser les imprimantes</button><span>A4 · Portrait · Recto · Taille réelle</span></div></div>
+      <p id="rt-print-status" role="status" aria-live="polite"></p><p id="rt-pdf-instructions">Pour Canon PRINT, partagez le PDF ou ouvrez le fichier enregistré dans l’application d’impression.</p><div id="rt-pdf-preview" hidden><p id="rt-pdf-page-count" role="status"></p><canvas id="rt-pdf-canvas" aria-label="Aperçu de la première page des fiches"></canvas></div><iframe id="rt-pdf-frame" title="Aperçu des fiches de suivi"></iframe></dialog>
     <dialog id="rt-north-dialog"><form id="rt-north-form"><h2>Attribuer les places Nord</h2><p>Choisissez les joueurs à imposer au Nord. Les autres places restent tirées au sort. Les places des morts sont réservées.</p><div id="rt-north-fields" class="rt-grid"></div><p id="rt-north-error" role="alert"></p><div class="rt-toolbar"><button type="submit">Valider les places Nord</button><button type="button" id="rt-north-cancel">Continuer sans contrainte</button></div></form></dialog>
 
     <!-- Input global pour le chargement de fichier, sorti des sections cachées -->
@@ -125,7 +137,7 @@
 
     <!-- Joueurs / tirage -->
     <section id="screen-joueurs" class="screen">
-      <div class="screen-header">
+      <div class="screen-header screen-command-bar">
         <div class="screen-title"><h2>Joueurs du tournoi</h2></div>
         <div class="screen-actions actions">
           <!-- Redistribution small banner (inserted into the H2 by JS) appears left; place nb-parties to the right -->
@@ -170,7 +182,7 @@
      
       <div class="joueurs-wrapper">
         <div class="col-liste-generale">
-          <div class="flex-row align-center gap-05 mb-2">
+          <div class="flex-row align-center gap-05 mb-2 secondary-command-bar">
             <h3 class="h3-nomargin">Liste générale</h3>
 
             <div class="liste-generale-controls">
@@ -200,16 +212,12 @@
         </div>
 
         <div class="col-liste-tournoi">
-          <div class="tournoi-header">
+          <div class="tournoi-header secondary-command-bar">
              <div class="tournoi-header-center">
                <h3 class="h3-nomargin">Joueurs du tournoi</h3>
                <button type="button" id="btn-manual-composition-joueurs" class="btn-secondary header-compose-btn" title="Composer la première manche">Composer 1ère manche</button>
              </div>
              <button type="button" id="btn-clear-joueurs-tournoi" class="btn-delete-action btn-icon" aria-label="Vider la liste tournoi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><path d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg></button>
-          </div>
-          
-          <div id="liste-joueurs-tournoi"></div>
-
           <div class="actions">
             <label class="label-nomargin" title="Si activé, la dernière manche sera assignée en serpentin après la 2ème à dernière manche">
               <input type="checkbox" id="cb-serpentin" /> Serpentin
@@ -222,13 +230,17 @@
               Tirage au sort
             </button>
           </div>
+          </div>
+
+          <div id="liste-joueurs-tournoi"></div>
+
         </div>
       </div>
     </section>
 
     <!-- Plan de table -->
     <section id="screen-plan" class="screen hidden">
-      <div class="plan-header-actions">
+      <div class="screen-command-bar"><div class="plan-header-actions">
         <h2 id="plan-heading">Plan de table / Manches</h2>
         <div class="actions">
           <label class="plan-view-switch" title="Basculer entre la vue plan actuelle et une vue tableau par prénom">
@@ -257,7 +269,8 @@
       </div>
 
       <div class="rt-toolbar"><button id="rt-undo" type="button" disabled>Annuler l’échange</button><button id="rt-redo" type="button" disabled>Rétablir</button><button id="rt-reset" type="button" disabled>Tirage initial</button></div>
-      <p class="rt-hint">Pour échanger des places : cliquez sur deux joueurs de la même manche ou faites glisser un joueur vers un autre. Les manches suivantes sont recalculées. Les manches contenant des scores sont protégées.</p>
+</div>
+            <p class="rt-hint">Pour échanger des places : cliquez sur deux joueurs de la même manche ou faites glisser un joueur vers un autre. Les manches suivantes sont recalculées. Les manches contenant des scores sont protégées.</p>
       <div id="rotations-result" class="rotations-container"></div>
 
       <!-- Modal overlay pour composition manuelle de la 1ère manche (placée dans Plan) -->
@@ -286,7 +299,7 @@
 
     <!-- Feuille de table -->
     <section id="screen-feuille" class="screen hidden">
-      <h2>Saisie scores</h2>
+      <div class="screen-command-bar"><h2>Saisie scores</h2>
       <p>Saisissez uniquement le score des preneurs. L'application calcule le reste automatiquement.</p>
 
       <div class="actions">
@@ -295,13 +308,14 @@
         <!-- Mode unique: Saisie (tables) -->
       </div>
 
-      <!-- Container principal de saisie (anciennement "Saisie Rapide") -->
+</div>
+            <!-- Container principal de saisie (anciennement "Saisie Rapide") -->
       <div id="container-saisie"></div>
     </section>
 
     <!-- Feuille de soirée -->
     <section id="screen-soiree" class="screen hidden">
-      <div class="screen-header">
+      <div class="screen-header screen-command-bar">
         <div class="screen-title">
           <h2>Scores Tournoi</h2>
           <button type="button" id="btn-effacer-soiree" class="btn-delete-action btn-icon" aria-label="Effacer scores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><path d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg></button>
@@ -337,7 +351,7 @@
 
     <!-- Classement annuel, en 2 tableaux -->
     <section id="screen-classement" class="screen hidden">
-      <div class="screen-header">
+      <div class="screen-header screen-command-bar">
         <div class="screen-title">
           <h2>Classement annuel</h2>
           <button type="button" id="btn-effacer-classement" class="btn-delete-action btn-icon" aria-label="Effacer tout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><path d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg></button>
@@ -378,7 +392,7 @@
 
     <!-- Scores Cognin -->
     <section id="screen-cognin" class="screen hidden">
-      <div class="screen-header">
+      <div class="screen-header screen-command-bar">
         <div class="screen-title">
           <h2>Classement annuel Cognin</h2>
           <button type="button" id="btn-effacer-cognin" class="btn-delete-action btn-icon" aria-label="Effacer tout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><path d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg></button>
@@ -418,7 +432,7 @@
 
     <!-- Récap -->
     <section id="screen-recap" class="screen hidden">
-      <h2>Récapitulatif</h2>
+      <div class="screen-command-bar"><h2>Récapitulatif</h2></div>
       <div class="recap-scroll-wrapper">
         <table id="table-recap">
           <thead>
@@ -564,7 +578,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.6"></script>
+  <script type="module" src="app.js?v=1.1.7"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>

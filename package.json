@@ -1,6 +1,6 @@
 {
   "name": "gestion-tournoi-tarot",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "Gestion complète des tournois de tarot",
   "type": "module",
   "main": "main.cjs",
@@ -13,6 +13,8 @@
     "build:win": "electron-builder --win",
     "build:all": "electron-builder --mac --win",
     "test:ui": "electron scripts/check-rotation-ui.cjs",
+    "test:layout": "electron scripts/check-layout-ui.cjs",
+    "test:scroll": "electron scripts/check-scroll-ui.cjs",
     "vendor:pdf": "node scripts/sync-pdf-vendor.mjs",
     "build:web": "node scripts/build-pages.mjs",
     "test:web": "electron scripts/check-pages-ui.cjs",

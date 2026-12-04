@@ -15,7 +15,40 @@ export function neutralOrderForTable (joueurs, nbParties) {
   return seq
 }
 
-export function getMovementInfo (nbTables) {
+// Recognize the generated FFT movement before deciding whether optimization is needed.
+export function isFftPlan (rotations) {
+  const rounds = Object.values(rotations || {})
+  const count = rounds[0]?.length || 0
+  if (count < 3 || rounds.some(tables => tables.length !== count || tables.some(table => table.joueurs.length !== 4))) return false
+  const first = [...rounds[0]].sort((a, b) => a.table - b.table)
+  const players = first.flatMap(table => table.joueurs).map((player, index) => ({ ...player, numero: index + 1 }))
+  if (new Set(players.map(player => player.nom)).size !== count * 4) return false
+  // Morts must already occupy separate North seats before the FFT movement starts.
+  if (rounds.some(tables => tables.some(table => table.joueurs.some((player, seat) => seat > 0 && /^mort(?:\s|$)/i.test(player?.nom || ''))))) return false
+  const expected = Object.values(calculRotationsRainbow(players, rounds.length))
+  return expected.length === rounds.length && rounds.every((tables, round) => tables.every((table, index) =>
+    table.table === expected[round][index].table && table.joueurs.every((player, seat) => player.nom === expected[round][index].joueurs[seat].nom)
+  ))
+}
+
+export function getMovementInfo (nbTables, { rotations, tirage } = {}) {
+  const tables = Object.values(rotations || {}).flat()
+  const hasMorts = tables.some(table => table.joueurs.some(player => /^mort(?:\s|$)/i.test(player?.nom || ''))) ||
+    (tirage || []).some(player => /^mort(?:\s|$)/i.test(typeof player === 'string' ? player : player?.nom || ''))
+  if (hasMorts && !isFftPlan(rotations)) {
+    return {
+      label: 'Plan adapté avec morts',
+      comment: 'Priorité aux passages équilibrés aux tables à 3, puis aux rencontres répétées : suivre le plan.',
+      maxManches: null
+    }
+  }
+  if (tables.some(table => table.joueurs.length !== 4)) {
+    return {
+      label: 'Plan avec tables de tailles différentes',
+      comment: 'Priorité aux passages équilibrés aux tables à 5, puis aux rencontres répétées : suivre le plan.',
+      maxManches: null
+    }
+  }
   // Defaults
   let label = 'Mouvement normal FFT'
   if (nbTables === 3) label = 'Mouvement Howell FFT – 3 tables'

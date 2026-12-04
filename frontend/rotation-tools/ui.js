@@ -3,12 +3,21 @@ import { createTrackingSheetsPdf } from './print-pdf.js'
 import { initLibrary, readLibrary, writeLibrary } from './library.js'
 
 const STORE = 'gestion_rotation_tools_v1'
+const MOVEMENT_POLICY = 'balance-special-visits-first-v1'
 export function initRotationTools (api) {
   const $ = id=>document.getElementById(id)
   const header = document.querySelector('body > header')
-  if (header && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--gestion-header-height', `${header.getBoundingClientRect().height}px`)
-  }).observe(header)
+  if (typeof ResizeObserver !== 'undefined') {
+    const layoutObserver = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        const height = `${target.getBoundingClientRect().height}px`
+        if (target === header) document.documentElement.style.setProperty('--gestion-header-height', height)
+        else target.closest('.screen')?.style.setProperty(target.matches('.screen-command-bar') ? '--command-bar-height' : '--reader-command-height', height)
+      }
+    })
+    if (header) layoutObserver.observe(header)
+    document.querySelectorAll('.screen-command-bar, #arb-reader .secondary-command-bar').forEach(bar => layoutObserver.observe(bar))
+  }
   let history = null, selection = null, dragged = null, pdfUrl = null, committing = false, previewTask = null
   try {history = JSON.parse(localStorage.getItem(STORE) || 'null')} catch {}
   const persist = ()=>{localStorage.setItem(STORE, JSON.stringify(history))}
@@ -17,32 +26,46 @@ export function initRotationTools (api) {
   function prepare (rotations) {
     if (!rotations || !Object.keys(rotations).length) return rotations
     const input = signature(rotations), key = api.context()
+    const fixed = api.fixedPrefix()
+    const improve = (plan, prefix, protectedPrefix = 0) => ({
+      ...plan,
+      ...optimizePlan(encounterPlan(plan, api.serpentinRound()), prefix, protectedPrefix)
+    })
+    const isSpecial = plan => Object.values(encounterPlan(plan, api.serpentinRound())).some(tables => tables.some(table => table.joueurs.some(isMort) || table.joueurs.length !== 4))
+    // Update automatic plans, keeping played rounds and manual edits intact.
+    if (history?.key === key && history.movementPolicy !== MOVEMENT_POLICY && api.mode() !== 'exclu' && !history.undo.length && !history.redo.length && isSpecial(history.current)) {
+      const previous = signature(history.current)
+      history.current = improve(history.current, Math.max(1, fixed), fixed)
+      history.original = clone(history.current)
+      history.movementPolicy = MOVEMENT_POLICY
+      persist()
+      if (input === previous) return clone(history.current)
+    }
     if (history?.key === key && signature(history.current) === input) return rotations
     if (history?.key === key && signature(history.source) === input) return clone(history.current)
     // New movement/roster/round count: retain already edited prefix only when
     // it derives from the exact same initial source and tournament context.
     let source = clone(rotations), current = clone(rotations), original, undo = [], redo = []
-    const special = Object.values(current).some(ts=>ts.some(t=>t.joueurs.some(isMort) || t.joueurs.length !== 4))
-    const fixed = api.fixedPrefix()
-    if (special && api.mode() !== 'exclu') current = optimizePlan(current, Math.max(1, fixed), fixed)
+    const special = isSpecial(current)
+    if (special && api.mode() !== 'exclu') current = improve(current, Math.max(1, fixed), fixed)
     original = clone(current)
     if (history?.key === key) {
       const oldKeys = Object.keys(history.source), keys = Object.keys(source)
       const shared = Math.min(oldKeys.length, keys.length)
       if (shared && signature(Object.fromEntries(keys.slice(0, shared).map((k, i)=>[k, source[k]]))) === signature(Object.fromEntries(oldKeys.slice(0, shared).map(k=>[k, history.source[k]])))) {
         for (let i = 0;i < shared;i++) current[keys[i]] = clone(history.current[oldKeys[i]])
-        if (special && keys.length > shared) current = optimizePlan(current, shared, shared)
+        if (special && keys.length > shared) current = improve(current, shared, shared)
         const adapt = snapshot => {
           let result = clone(original)
           for (let i = 0;i < shared;i++) result[keys[i]] = clone(snapshot[oldKeys[i]])
-          if (special && keys.length > shared) result = optimizePlan(result, shared, shared)
+          if (special && keys.length > shared) result = improve(result, shared, shared)
           return result
         }
         original = adapt(history.original)
         undo = history.undo.map(adapt);redo = history.redo.map(adapt)
       }
     }
-    history = { key, source, original, current: clone(current), undo, redo }
+    history = { key, source, original, current: clone(current), undo, redo, movementPolicy: MOVEMENT_POLICY }
     persist()
     return current
   }

@@ -1,3 +1,4 @@
+import { normalizeSearchText, findSearchMatches, highlightSearchText } from './search-text.js'
 import defaults from './arbitrage-data.js'
 
 const MAX_FILE = 10 * 1024 * 1024
@@ -64,17 +65,34 @@ export function initLibrary ({ button, panel, notify, confirm }) {
   let state, busy = false, currentPage = null
   const $ = id => panel.querySelector(`#${id}`)
   const status = text => { $('arb-status').textContent = text }
-  const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  function openPage (doc, index) {
+  const normalize = normalizeSearchText
+  const searchTerms = () => normalize($('arb-query').value).split(/\s+/).filter(Boolean)
+  function openPage (doc, index, focus = true) {
     currentPage = { doc, index }
     $('arb-reader').hidden = false
     $('arb-reader-title').textContent = `${doc.title} — page ${index + 1} / ${doc.pages.length}`
-    $('arb-text').textContent = doc.pages[index]
+    const text = $('arb-text')
+    highlightSearchText(text, doc.pages[index], searchTerms())
     $('arb-prev').disabled = index === 0
     $('arb-next').disabled = index + 1 === doc.pages.length
+    if (focus) {
+      const target = text.querySelector('mark') || text
+      requestAnimationFrame(() => {
+        if (!target.isConnected || $('arb-reader').hidden) return
+        target.focus({ preventScroll: true })
+        target.scrollIntoView({ block: 'center', inline: 'nearest' })
+        requestAnimationFrame(() => {
+          if (!target.isConnected || $('arb-reader').hidden) return
+          const bands = document.querySelectorAll('body > header, #screen-arbitrage > .screen-command-bar, #arb-reader .secondary-command-bar')
+          const top = Math.max(0, ...Array.from(bands, band => band.getBoundingClientRect().bottom)) + 12
+          const rect = target.getBoundingClientRect()
+          if (rect.top < top) window.scrollBy(0, rect.top - top)
+        })
+      })
+    }
   }
   function search () {
-    const query = normalize($('arb-query').value).split(/\s+/).filter(Boolean), filter = $('arb-filter').value
+    const query = searchTerms(), filter = $('arb-filter').value
     const container = $('arb-results'); container.replaceChildren()
     let total = 0
     for (const doc of state.documents) {
@@ -88,11 +106,13 @@ export function initLibrary ({ button, panel, notify, confirm }) {
         const item = document.createElement('button'); item.className = 'arb-result'
         const title = document.createElement('strong'); title.textContent = `${doc.title} — page ${index + 1}`
         const snippet = document.createElement('span')
-        const normalized = normalize(page), first = query.length ? Math.max(0, normalized.indexOf(query[0]) - 80) : 0
-        snippet.textContent = page.slice(first, first + 260).replace(/\s+/g, ' ')
+        const firstMatch = findSearchMatches(page, query)[0]
+        const first = firstMatch ? Math.max(0, firstMatch.start - 80) : 0
+        highlightSearchText(snippet, page.slice(first, first + 260).replace(/\s+/g, ' '), query)
         item.append(title, snippet);item.onclick = ()=>openPage(doc, index);container.append(item)
       })
     }
+    if (currentPage) openPage(currentPage.doc, currentPage.index, false)
     status(query.length ? `${total} page(s) trouvée(s)${total > 100 ? ' — 100 premiers résultats affichés' : ''}.` : `${state.documents.length} document(s) disponibles hors ligne.`)
   }
   function edit (doc = null) {
@@ -137,7 +157,7 @@ export function initLibrary ({ button, panel, notify, confirm }) {
     busy = true
     panel.querySelectorAll('button,input,select').forEach(el=>el.disabled = true)
     try { await action() } catch (error) { await notify(error.message) }
-    finally {busy = false;panel.querySelectorAll('button,input,select').forEach(el=>el.disabled = false);if (currentPage)openPage(currentPage.doc, currentPage.index)}
+    finally {busy = false;panel.querySelectorAll('button,input,select').forEach(el=>el.disabled = false);if (currentPage)openPage(currentPage.doc, currentPage.index, false)}
   }
   button.addEventListener('click', ()=>run(async ()=>{state = await readLibrary();render()}))
   $('arb-query').oninput = ()=>{if (state)search()}

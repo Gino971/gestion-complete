@@ -1,3 +1,4 @@
+import { isFftPlan } from '../rotations.js'
 import { optimizeRotations } from './optimizer.js'
 
 export const clone = value => JSON.parse(JSON.stringify(value))
@@ -15,6 +16,7 @@ export function identify (rotations) {
 
 export function optimizePlan (rotations, fixedRounds = 1, protectedRounds = 0) {
   if (!Object.keys(rotations || {}).length) return rotations
+  if (isFftPlan(rotations) && !Object.values(rotations).some(tables => tables.some(table => table.joueurs.some(isMort)))) return clone(rotations)
   const { rotations: plan, count } = identify(rotations)
   // Repair duplicate morts before optimization, without moving any real player twice.
   for (const tables of Object.values(plan).slice(protectedRounds)) for (const table of tables) {
@@ -44,7 +46,7 @@ export function exchange (rotations, round, firstName, secondName) {
   if (!a || !b || isMort(a.p) || isMort(b.p)) throw new Error('Les places des morts ne peuvent pas être échangées.')
   ;[a.t.joueurs[a.i], b.t.joueurs[b.i]] = [b.p, a.p]
   for (const tables of rounds.slice(round + 1)) for (const table of tables) table.joueurs = table.joueurs.map(p => p.nom === firstName ? { ...b.p } : p.nom === secondName ? { ...a.p } : p)
-  return round > 0 ? optimizePlan(result, round + 1) : result
+  return round > 0 && (!isFftPlan(rotations) || Object.values(rotations).some(tables => tables.some(table => table.joueurs.some(isMort)))) ? optimizePlan(result, round + 1) : result
 }
 
 // A serpentin round is identified by its configured round number. It may

@@ -1,8 +1,10 @@
-Gestion complète 1.1.6
+Gestion complète 1.1.7
 
-- Corrige le détail des mouvements Howell à 3 et 4 tables : les placements sont définis manche par manche, sans décalage constant annoncé à tort.
-- Présente le détail sous le titre du plan pour améliorer sa lisibilité.
-- Les placements et les scores ne sont pas modifiés.
-- Conserve le nettoyage, l’icône sans bord blanc et la correction du tirage chanceux.
+- Optimisation avec morts ou tables à 5 : équilibre des passages prioritaire, puis réduction des rencontres répétées.
+- Commandes fixes, titres centrés et corrections des défilements et chevauchements.
+- Arbitrage : surlignage de toutes les occurrences et accès à la ligne trouvée.
+- Parcours : sélection fixe et boutons compacts.
+- Messages de redistribution et indications de mouvement corrigés.
+- Manches saisies, validées et serpentin protégés.
 
 Téléchargements : Mac Intel, Mac Apple Silicon et Windows 64 bits.

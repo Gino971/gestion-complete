@@ -42,8 +42,9 @@ app.whenReady().then(async ()=>{
       assert(totalCell && getComputedStyle(totalCell).textAlign==='right' && Number(getComputedStyle(totalCell).fontWeight)>=700,'total alignment or weight failed')
       assert(parseFloat(getComputedStyle(totalCell).fontSize)>parseFloat(getComputedStyle(scoreInput).fontSize),'totals are not larger than score inputs')
         document.querySelector('[data-screen="feuille"]').click()
-      await new Promise(r=>setTimeout(r,150))
+      for(let attempt=0;attempt<40 && !document.querySelector('#container-saisie input.saisie-input:not(:disabled)');attempt++)await new Promise(r=>setTimeout(r,50))
       const liveFields=[...document.querySelectorAll('#container-saisie tbody tr')].map(row=>row.querySelector('input.saisie-input:not(:disabled)')).filter(Boolean)
+      assert(liveFields.length>0,'No editable score fields after opening score entry')
       for(let index=0;index<30;index++) {
         const input=liveFields[index % liveFields.length]
         input.focus();input.value=String(120+index*12);input.dispatchEvent(new Event('input',{bubbles:true}))

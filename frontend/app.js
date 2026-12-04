@@ -3,6 +3,7 @@ import { saveValidatedMancheSnapshot, loadValidatedMancheSnapshot, extractManche
 import { trackingPlan } from './lib/tracking-plan.js'
 import { selectRestoreData } from './lib/backup-utils.js'
 import { initRotationTools } from './rotation-tools/ui.js'
+import { isMort as isMortPlayer } from './rotation-tools/core.js'
 import {
   loadListeJoueurs,
   saveListeJoueurs,
@@ -20,15 +21,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.6'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.6'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.6'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.6'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.6'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.6'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.6'
-import { initComposition } from './lib/composition.js?v=1.1.6'
-import initTimer from './timer.js?v=1.1.6'
+} from './api.js?v=1.1.7'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.7'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.7'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.7'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.7'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.7'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.7'
+import { initComposition } from './lib/composition.js?v=1.1.7'
+import initTimer from './timer.js?v=1.1.7'
 
 let rotationTools
 let rotationScoresReady
@@ -64,7 +65,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.6'
+const APP_VERSION = '1.1.7'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -633,7 +634,14 @@ function showSmallRedistribBanner (places, nbJoueurs, isoDate) {
     const isJeudi = new Date(yy, mm - 1, dd).getDay() === 4
 
     if (!places || places.length === 0) {
-      miniHtml = 'Redistribution Impossible'
+      const joueursLabel = nbJoueurs === 1 ? '1 joueur' : `${nbJoueurs} joueurs`
+      if (isJeudi) {
+        miniHtml = `Barème non défini pour ${joueursLabel} le jeudi.`
+      } else {
+        const nbTables = Math.ceil(nbJoueurs / 4)
+        const tablesLabel = nbTables === 1 ? '1 table' : `${nbTables} tables`
+        miniHtml = `Barème non défini pour ${tablesLabel} (${joueursLabel}) hors jeudi.`
+      }
     } else {
       if (isJeudi) {
         const joueursLabel = nbJoueurs === 1 ? '1 joueur' : `${nbJoueurs} joueurs`
@@ -1809,7 +1817,7 @@ function getTypeMouvementLabelFromTirage (tirage) {
   // If movement rules include exceptions for this number of tables,
   // show 'Mouvement avec variations' instead of 'Mouvement normal FFT'.
   try {
-    const info = getMovementInfo(Math.floor(nbTables))
+    const info = getMovementInfo(Math.floor(nbTables), { rotations: dernierDictRotations, tirage })
     if (info && typeof info.comment === 'string' && info.comment.includes('Exceptions')) {
       return `Mouvement spécial FFT ! ${Math.floor(nbTables)} tables`
     }
@@ -1867,9 +1875,15 @@ function getFirstNameSortKey (name) {
   return parts[0] || trimmed
 }
 
-function getIrregularSeatsByManche (nbTables) {
+function getIrregularSeatsByManche (nbTables, rotations) {
   const map = new Map()
   if (!nbTables || nbTables <= 0) return map
+  // Plans with morts or variable table sizes are optimized separately. The
+  // standard FFT position overrides do not describe their actual movements.
+  const specialPlan = Object.values(rotations || {}).some(tables => tables.some(table =>
+    table.joueurs.length !== 4 || table.joueurs.some(isMortPlayer)
+  ))
+  if (specialPlan) return map
 
   // Keep in sync with movement exceptions in rotations.js (mouvementNormalFFT).
   const movementExceptions = {
@@ -2134,7 +2148,7 @@ async function updateRotationsDisplay () {
         if (tiragePourLabel && Array.isArray(tiragePourLabel) && tiragePourLabel.length > 0) {
           try {
             const nbTablesForMv = getTableCountForMovement({ tirage: tiragePourLabel, modeExclu: exclus.length > 0 })
-            const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv) : null
+            const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv, { rotations: dernierDictRotations, tirage: tiragePourLabel }) : null
             const labelText = (mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tiragePourLabel)
             const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
             planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span> ${commentHtml}`
@@ -2174,7 +2188,7 @@ async function updateRotationsDisplay () {
   localStorage.setItem('rotation_tools_exclusions', JSON.stringify(exclus))
   const rotationsKeys = Object.keys(dernierDictRotations)
   const nbTablesForCurrentPlan = getTableCountForMovement({ rotations: dernierDictRotations })
-  const irregularSeatsByManche = getIrregularSeatsByManche(nbTablesForCurrentPlan)
+  const irregularSeatsByManche = getIrregularSeatsByManche(nbTablesForCurrentPlan, dernierDictRotations)
   const nbJoueursTournoi = Array.isArray(listeTournoi) ? listeTournoi.length : 0
   const isRealExcluCase = (nbJoueursTournoi % 4) === 1
   const modeExclu =
@@ -2406,7 +2420,7 @@ async function updateRotationsDisplay () {
       if (tiragePourLabel && Array.isArray(tiragePourLabel) && tiragePourLabel.length > 0) {
         try {
           const nbTablesForMv = getTableCountForMovement({ tirage: tiragePourLabel })
-          const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv) : null
+          const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv, { rotations: dernierDictRotations, tirage: tiragePourLabel }) : null
           const labelText = (mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tiragePourLabel)
           const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
           planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span> ${commentHtml}`
@@ -4729,7 +4743,7 @@ btnTirage.addEventListener('click', async () => {
 
     if (planHeadingEl) {
       const nbTables = getTableCountForMovement({ rotations: dernierDictRotations, tirage: res, modeExclu: !!(excluArr.length > 0 && excluArr[0]) })
-      const mvInfo = getMovementInfo(nbTables)
+      const mvInfo = getMovementInfo(nbTables, { rotations: dernierDictRotations })
       // Show label and always-visible detailed comment (smaller font)
       const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
       planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${mvInfo.label}">${mvInfo.label}</span> ${commentHtml}`
@@ -7362,7 +7376,7 @@ rotationTools = initRotationTools({
       if (!exclusArrInit.some(Boolean)) {
         if (planHeadingEl) {
           const nbTables = getTableCountForMovement({ rotations: dernierDictRotations, tirage: tirageExistant })
-          const mvInfo = nbTables ? getMovementInfo(nbTables) : null
+          const mvInfo = nbTables ? getMovementInfo(nbTables, { rotations: dernierDictRotations }) : null
           planHeadingEl.textContent =
             'Plan de table : ' + ((mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tirageExistant))
         }

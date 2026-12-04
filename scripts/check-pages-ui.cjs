@@ -86,6 +86,12 @@ app.whenReady().then(async ()=>{
       assert(document.querySelectorAll('#arb-list .arb-library-row').length===6,'six fascicules missing on Pages')
       const query=document.getElementById('arb-query');query.value='poignee';query.dispatchEvent(new Event('input'))
       assert(document.querySelectorAll('#arb-results button').length>0,'browser arbitration search failed')
+      document.querySelector('#arb-results .arb-result').click();await new Promise(r=>setTimeout(r,150))
+      const match=document.querySelector('#arb-text mark')
+      assert(match,'arbitration document search terms not highlighted')
+      assert(document.activeElement===match,'arbitration search match did not receive focus')
+      assert(match.getBoundingClientRect().top>=document.querySelector('body > header').getBoundingClientRect().bottom,'arbitration match hidden behind navigation')
+
       const library=await import('./rotation-tools/library.js')
       const parsed=await library.extractDocument(new File(['Test bibliothèque\\fPage 2'],'test.txt'))
       assert(parsed.pages.length===2,'browser TXT import failed')

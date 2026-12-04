@@ -18,7 +18,143 @@ body > main { padding-top:calc(var(--gestion-header-height,56px) + 12px); }
 #rt-printer-controls input, #rt-printer-controls select { padding:8px; background:#0b1528; color:#e2e8f0; border:1px solid #335373; border-radius:7px; font:inherit; }
 
 /* Exchanges are available only in the table-card view, not the player list. */
-#screen-plan:has(#plan-view-toggle:checked) > .rt-toolbar,
+#screen-plan:has(#plan-view-toggle:checked) > .screen-command-bar > .rt-toolbar,
 #screen-plan:has(#plan-view-toggle:checked) > .rt-hint {
   display: none;
 }
+
+/* Keep player selection and compact printing controls visible while scrolling. */
+#screen-parcours .rt-parcours-header {
+  position: sticky;
+  top: calc(var(--gestion-header-height, 56px) + 4px);
+  z-index: 100;
+  padding: 0.4rem 0 0.7rem;
+  background: #070d1a;
+  border-bottom: 1px solid #27415f;
+}
+#screen-parcours .rt-parcours-header h2 {
+  margin: 0 0 0.55rem;
+  text-align: center;
+}
+#screen-parcours .rt-parcours-toolbar {
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+}
+#screen-parcours .rt-player-choice {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+#screen-parcours .rt-parcours-toolbar button {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  min-height: 2.15rem;
+  white-space: nowrap;
+}
+#screen-parcours .rt-parcours-toolbar select {
+  width: clamp(10rem, 22vw, 17rem);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.95rem;
+  min-height: 2.15rem;
+}
+@media print {
+  #screen-parcours .rt-parcours-header { position: static; }
+  #screen-parcours .rt-parcours-toolbar { display: none; }
+}
+
+#arb-text mark, #arb-results mark {
+  background: #ffe083;
+  color: #172033;
+  border-radius: 2px;
+  padding: 0;
+}
+#arb-text mark:focus {
+  outline: 2px solid #ae7000;
+  outline-offset: 2px;
+}
+#arb-text { scroll-margin-top: calc(var(--gestion-header-height, 56px) + 12px); }
+
+/* Shared command bands: keep navigation, screen commands and reader controls stacked. */
+main .screen h2, main .screen h3, main .screen h4, dialog h2 { text-align:center; }
+.screen-command-bar,
+#screen-parcours .rt-parcours-header {
+  position:sticky;
+  top:calc(var(--gestion-header-height,56px) + 4px);
+  z-index:100;
+  background:#070d1a;
+  padding:.45rem 0 .65rem;
+  border-bottom:1px solid #27415f;
+  margin-bottom:.75rem;
+}
+.screen-command-bar h2 { margin:.2rem 0 .6rem; }
+.screen-header.screen-command-bar { flex-wrap:wrap; justify-content:center; }
+.screen-command-bar .screen-title { width:100%; justify-content:center; }
+.screen-header.screen-command-bar .actions { margin:0; justify-content:center; }
+.screen-header.screen-command-bar .screen-center { flex:0 1 auto; width:auto; order:0; margin:0; justify-content:center; }
+.screen-command-bar .plan-header-actions { justify-content:center; }
+.screen-command-bar .plan-header-actions h2 { width:100%; }
+.screen-command-bar > .actions, .screen-command-bar > .rt-toolbar { justify-content:center; margin:.5rem 0 0; }
+.secondary-command-bar {
+  position:sticky;
+  top:calc(var(--gestion-header-height,56px) + var(--command-bar-height,0px) + 4px);
+  z-index:90;
+  background:#070d1a;
+  padding:.5rem;
+  border-bottom:1px solid #27415f;
+}
+.secondary-command-bar h3 { margin:.25rem 0; }
+#arb-reader .secondary-command-bar .rt-toolbar { margin:.5rem 0; justify-content:center; }
+#arb-text { scroll-margin-top:calc(var(--gestion-header-height,56px) + var(--command-bar-height,0px) + var(--reader-command-height,0px) + 16px); }
+.col-liste-generale > .secondary-command-bar { justify-content:center; }
+.tournoi-header.secondary-command-bar { flex-wrap:wrap; }
+.tournoi-header.secondary-command-bar > .actions { flex-basis:100%; justify-content:center; margin:.4rem 0 0; }
+.dialog-command-bar { position:sticky; top:-24px; z-index:2; background:#0f1b30; padding:.5rem 0; }
+@media print {
+  .screen-command-bar, .secondary-command-bar, .dialog-command-bar { position:static; }
+}
+#rt-north-form > .rt-toolbar { position:sticky; bottom:-24px; background:#0f1b30; padding:.75rem 0; z-index:2; justify-content:center; }
+@media print { #rt-north-form > .rt-toolbar { position:static; } }
+
+/* Let command groups shrink and wrap without overflowing adjacent controls. */
+.screen-command-bar > *, .secondary-command-bar > * { min-width:0; max-width:100%; }
+.screen-command-bar .screen-title h2 { min-width:0; overflow-wrap:anywhere; }
+.screen-command-bar .screen-title > button { flex-shrink:0; }
+.screen-command-bar .screen-center { gap:.5rem; flex-wrap:wrap; }
+.screen-command-bar .actions > .spacer { display:none; }
+.screen-command-bar .actions label { max-width:100%; }
+.col-liste-generale, .col-liste-tournoi { min-width:min(100%,320px); }
+.col-liste-generale > .secondary-command-bar > h3 { flex-basis:100%; }
+.liste-generale-controls .form-add-joueur { flex:1 1 0; min-width:0; margin-right:0; }
+.liste-generale-controls .input-with-add { width:100%; min-width:0; }
+.liste-generale-controls .input-search-joueur { width:100%; max-width:none; min-width:0; flex:1 1 0; }
+.liste-generale-controls .header-add-btn { flex-shrink:0; }
+.tournoi-header .tournoi-header-center { flex-wrap:wrap; min-width:0; }
+.tournoi-header .tournoi-header-center h3 { flex-basis:100%; }
+#screen-arbitrage .rt-toolbar label { min-width:0; max-width:100%; }
+#screen-arbitrage .rt-toolbar input, #screen-arbitrage .rt-toolbar select { width:100%; min-width:0; }
+@media (max-width:600px) {
+  .aide-container { padding:12px 0 24px; }
+  .timer-container { padding:24px 0; }
+}
+
+/* Size result scrollers below the actual command band, including wrapped controls. */
+.screen > .table-scroll-container,
+.screen > .soiree-scroll-wrapper,
+.screen > .recap-scroll-wrapper {
+  height:max(12rem,calc(100dvh - var(--gestion-header-height,56px) - var(--command-bar-height,0px) - 48px));
+}
+#composition-overlay .modal-actions {
+  position:sticky;
+  bottom:-1rem;
+  z-index:2;
+  padding:.65rem 0;
+  background:#021c45;
+}
+@media print { #composition-overlay .modal-actions { position:static; } }
