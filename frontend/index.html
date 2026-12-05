@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.16">
+  <link rel="manifest" href="manifest.json?v=1.1.17">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.16" />
+  <link rel="stylesheet" href="style.css?v=1.1.17" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.16">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.17">
 </head>
 <body>
   <header>
@@ -92,7 +92,7 @@
 
   <main>
 
-    <section id="screen-rencontres" class="screen hidden"><div class="screen-command-bar"><h2>Rencontres</h2></div><p>Répétitions de toutes les manches du plan, validées ou non, hors manche en serpentin.</p><p>Une répétition correspond à une nouvelle rencontre après la première : 3 manches ensemble donnent 2 répétitions.</p><p id="rt-summary" role="status"></p><div id="rt-encounters" class="rt-grid"></div></section>
+    <section id="screen-rencontres" class="screen hidden"><div class="screen-command-bar"><h2>Rencontres</h2></div><p id="rt-summary" role="status"></p><div id="rt-encounters" class="rt-grid"></div></section>
     <section id="screen-parcours" class="screen hidden">
       <div class="rt-parcours-header screen-command-bar">
         <h2>Parcours et fiches de suivi</h2>
@@ -269,16 +269,15 @@
         </div>
       </div>
 
-      <div class="rt-toolbar"><button id="rt-undo" type="button" disabled>Annuler l’échange</button><button id="rt-redo" type="button" disabled>Rétablir</button><button id="rt-reset" type="button" disabled>Tirage initial</button></div>
+      <div class="rt-toolbar"><button id="rt-undo" type="button" title="Annuler l’échange" aria-label="Annuler l’échange" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6"/></svg></button><button id="rt-redo" type="button" title="Rétablir" aria-label="Rétablir" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 6 6-6 6M21 11H10a6 6 0 0 0-6 6"/></svg></button><button id="rt-reset" type="button" title="Revenir au tirage initial" aria-label="Revenir au tirage initial" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg></button></div>
 </div>
-            <p class="rt-hint">Pour échanger des places : cliquez sur deux joueurs de la même manche ou faites glisser un joueur vers un autre. Les manches suivantes sont recalculées. Les manches contenant des scores sont protégées.</p>
       <div id="rotations-result" class="rotations-container"></div>
 
       <!-- Modal overlay pour composition manuelle de la 1ère manche (placée dans Plan) -->
       <div id="composition-overlay" class="hidden modal-overlay" role="dialog" aria-modal="true" aria-label="Composer première manche" tabindex="-1">
         <div class="modal-card">
           <h3>Composer la première manche</h3>
-          <p>Cliquez sur les joueurs pour les placer dans l'ordre des sièges (N, S, E, O ...).</p>
+          <p>Cliquez sur les joueurs pour les placer dans l’ordre des sièges (N, S, E, O…). Glissez un joueur devant un autre pour l’insérer. Sur tactile, touchez le joueur à déplacer puis celui devant lequel le placer. La zone libre en bas permet de le placer à la fin.</p>
           <div class="composition-grid">
             <div class="composition-available">
               <h4>Joueurs disponibles</h4>
@@ -301,10 +300,8 @@
     <!-- Feuille de table -->
     <section id="screen-feuille" class="screen hidden">
       <div class="screen-command-bar"><h2>Saisie scores</h2>
-      <p>Saisissez uniquement le score des preneurs. L'application calcule le reste automatiquement.</p>
-
+      <span id="select-rotation-exclu" class="rotation-exclu-inline hidden"></span>
       <div class="actions score-entry-actions">
-        <span id="select-rotation-exclu" class="rotation-exclu-inline hidden"></span>
         <div class="spacer"></div>
         <label id="five-player-extra-control" class="hidden">Tables à 5
           <select id="five-player-extra" aria-label="Parties supplémentaires aux tables à 5 pour cette manche" title="Ajouter des parties à toutes les tables à 5 de cette manche">
@@ -343,12 +340,9 @@
 
         <div class="actions">
           <div class="spacer"></div>
-          <label>
-            Date
-            <input id="date-tournoi" type="date" />
-          </label>
-          <button type="button" id="btn-fin-tournoi" class="btn-primary">
-            Fin de tournoi
+          <label class="soiree-date"><span>Date</span> <input id="date-tournoi" type="date" /></label>
+          <button type="button" id="btn-fin-tournoi" class="btn-validate-check" title="Valider la fin du tournoi" aria-label="Valider la fin du tournoi">
+            ✔
           </button>
         </div>
       </div>
@@ -372,8 +366,8 @@
         </div>
         <div class="actions">
           <div class="spacer"></div>
-          <button type="button" id="btn-export-pdf-classement" class="btn-primary">
-            Exporter en PDF
+          <button type="button" id="btn-export-pdf-classement" class="btn-primary" title="Exporter le classement annuel en PDF" aria-label="Exporter le classement annuel en PDF">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h8l4 4v7M14 2v5h5M6 2v11M5 22h14M12 12v7m-3-3 3 3 3-3"/></svg>
           </button>
         </div>
       </div>
@@ -413,8 +407,8 @@
         </div>
         <div class="actions">
           <div class="spacer"></div>
-          <button type="button" id="btn-export-pdf-cognin" class="btn-primary">
-            Exporter en PDF
+          <button type="button" id="btn-export-pdf-cognin" class="btn-primary" title="Exporter le classement Cognin en PDF" aria-label="Exporter le classement Cognin en PDF">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h8l4 4v7M14 2v5h5M6 2v11M5 22h14M12 12v7m-3-3 3 3 3-3"/></svg>
           </button>
         </div>
       </div>
@@ -523,12 +517,13 @@
       <div class="aide-container">
         <h2>❓ Aide — Gestion Tournoi Tarot</h2>
         <div class="rt-card"><h3>Rotations, parcours et arbitrage</h3>
-          <p>Dans le Plan en vue tables, cliquez sur deux joueurs d’une même manche ou faites glisser un joueur vers un autre pour échanger leurs places. Les manches suivantes sont recalculées ; les manches contenant des scores sont protégées. Annuler, Rétablir et Tirage initial permettent de parcourir les modifications, conservées à la fermeture.</p>
+          <p>Dans le Plan en vue tables, cliquez sur deux joueurs d’une même manche ou faites glisser un joueur vers un autre pour échanger leurs places. Les manches suivantes sont recalculées ; les manches contenant des scores sont protégées. Les icônes Annuler, Rétablir et Tirage initial permettent de parcourir les modifications, conservées à la fermeture. Leurs fonctions sont indiquées au survol. Le commutateur change la vue ; les échanges sont disponibles uniquement en vue tables.</p>
           <p>Les places sont tirées au sort. Les morts sont placés automatiquement au Nord. Avec des morts ou des tables de cinq, les passages sont équilibrés en priorité, puis les rencontres répétées sont réduites.</p>
-          <p>Rencontres présente les répétitions du plan complet hors serpentin et les passages aux tables à 3 ou à 5. Deux rencontres entre les mêmes joueurs comptent pour une répétition. Fiches affiche le parcours de chaque joueur et prépare les fiches PDF, quatre par page A4. Pour Canon PRINT, enregistrez ou partagez le PDF.</p>
+          <p>Rencontres affiche le nombre total de répétitions du plan complet hors serpentin et regroupe les joueurs selon leur nombre de passages aux tables à 3 ou à 5, y compris ceux qui n’y passent jamais. Deux rencontres entre les mêmes joueurs comptent pour une répétition. Fiches affiche le parcours et prépare quatre fiches par page A4 avec le nom du joueur en très gros. Dans le navigateur, « Ouvrir le PDF » ouvre le document ; lancez ensuite l’impression depuis le lecteur PDF. Vous pouvez aussi enregistrer ou partager le PDF. Dans l’application Mac, l’impression directe reste disponible ; sur Windows, ouvrez le PDF dans votre lecteur habituel.</p>
           <p>Arbitrage permet de rechercher dans les six fascicules sans connexion. Ouvrez « Gérer la bibliothèque » pour ajouter, remplacer ou retirer un PDF ou un TXT. Les versions précédentes sont archivées et peuvent être restaurées. La sauvegarde de Gestion inclut la bibliothèque et l’historique des échanges.</p>
         </div>
 
+        <p>Les actions réussies sont confirmées par un pouce temporaire 👍. Les erreurs et les demandes de confirmation restent explicites.</p>
         <div class="aide-section">
           <h3>🖥 Installation</h3>
           <ul>
@@ -540,6 +535,7 @@
         <div class="aide-section">
           <h3>👤 Gestion des joueurs</h3>
           <ul>
+            <li><strong>Composition manuelle</strong> : choisissez les joueurs dans l’ordre des sièges. Le dernier est ajouté automatiquement avec l’avant-dernier. Pour insérer un joueur, glissez-le devant un autre ; sur tactile, touchez le joueur à déplacer puis celui devant lequel le placer. La zone libre en bas le place à la fin. Les autres joueurs se décalent et les places affichées en jaune (N3, S2…) sont recalculées, en tenant compte des morts.</li>
             <li><strong>Ajouter</strong> un joueur : tapez le nom et cliquez <em>Ajouter</em>.</li>
             <li><strong>Cocher/décocher</strong> pour inclure ou exclure un joueur du tournoi.</li>
             <li>Le nombre de joueurs n'a pas besoin d'être un multiple exact de 4 ou 5. Trois options sont proposées selon le nombre de joueurs :
@@ -563,7 +559,8 @@
             <li>Sélectionnez la <strong>manche</strong> dans le menu déroulant.</li>
             <li>Pour chaque table, saisissez uniquement le <strong>score de l'attaquant</strong> — l'application calcule automatiquement les scores des défenseurs.</li>
             <li><strong>Tables à 5</strong> : le petit sélecteur permet d’ajouter 0, 1, 2 ou 3 parties à toutes les tables à 5 de la manche choisie. Les autres tables ne changent pas. Le choix est conservé et les parties supplémentaires entrent dans les totaux. Pour réduire le nombre de parties, effacez d’abord leurs éventuels scores.</li>
-            <li>Le nom de l’<strong>exclu</strong> apparaît à gauche. Le bouton <strong>✔ Valider manche</strong> reste à droite et enregistre toutes les tables.</li>
+            <li>Le nom de l’<strong>exclu</strong> apparaît à gauche. La <strong>coche verte ✔</strong> sur la ligne du titre reste à droite et enregistre toutes les tables.</li>
+            <li>En <strong>saisie manuelle</strong>, seuls les joueurs figurent au tableau : les morts sont masqués.</li>
             <li>Validez chaque manche avant de passer à la suivante. Vous pouvez revenir consulter les manches validées.</li>
           </ul>
         </div>
@@ -574,9 +571,9 @@
             <li><strong>Joueurs / Tirage</strong> — Sélectionnez les joueurs présents, réglez le nombre de manches (le nombre de parties par manche est déterminé automatiquement), puis lancez le <em>Tirage au sort</em>.</li>
             <li><strong>Plan de table</strong> — Consultez la répartition des joueurs aux tables pour chaque manche.</li>
             <li><strong>Saisie scores</strong> — Saisissez uniquement le score des preneurs. L'application calcule le reste automatiquement.</li>
-            <li><strong>Tournoi</strong> — La page Saisie tournoi affiche les totaux et les gains. Les gains suivent le classement, quel que soit le tri choisi. La date détermine le barème ; changer la date conserve le résultat du tirage chanceux.</li>
+            <li><strong>Tournoi</strong> — La page Saisie tournoi affiche les totaux et les gains. Les gains suivent le classement, quel que soit le tri choisi. La date détermine le barème ; changer la date conserve le résultat du tirage chanceux. Le chanceux est à gauche, la date et la coche verte de fin de tournoi à droite. Les 180 points de l’exclu apparaissent en jaune.</li>
             <li><strong>Classement annuel</strong> — Classement cumulé sur l'année.</li>
-            <li><strong>Récapitulatif</strong> — Vue d'ensemble de la soirée (exportable en PDF).</li>
+            <li><strong>Récapitulatif</strong> — Les dates sont réparties en trois colonnes, de haut en bas puis de gauche à droite. Cliquez sur une date pour ouvrir ou fermer le détail ; les icônes voisines servent à supprimer le tournoi ou exporter son PDF. À côté de la date ouverte figurent les nombres de tables à 4, à 3 et à 5, ou la mention du joueur exclu. Les nouveaux récaps conservent cette composition et l’identité des exclus pour afficher leurs 180 points en jaune ; les anciennes données ne permettent pas toujours de les retrouver.</li>
           </ol>
           <h4>Calcul des gains hors jeudis</h4>
           <p>Les recettes sont égales au <strong>nombre réel de joueurs × 2,50 €</strong>, sans compter les morts. Un gain de classement est attribué par table réellement prévue. Les pourcentages concernent ces gains ; les <strong>2,50 € du tirage chanceux sont en supplément</strong>.</p>
@@ -654,7 +651,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.16"></script>
+  <script type="module" src="app.js?v=1.1.17"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>

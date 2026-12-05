@@ -2587,10 +2587,10 @@ nav button.timer-nav-flash {
   font-variant-numeric: tabular-nums;
 }
 
-/* Keep recap list headings above the independently sticky detail headings. */
-#table-recap > thead > tr > th { z-index:12; }
+/* The date list and each detail table have independent scroll areas. */
+#table-recap > thead > tr > th { position:static; }
 #table-recap .table-recap-tournoi { border-collapse:separate; border-spacing:0; }
-#table-recap .table-recap-tournoi > thead > tr > th { top:60px; z-index:11; }
+#table-recap .table-recap-tournoi > thead > tr > th { top:0; z-index:11; }
 
 /* On small windows the frozen score block would hide all date columns. */
 @media (max-width:600px) {
@@ -2700,3 +2700,32 @@ nav button.timer-nav-flash {
 #lucky-result-name { width: 100%; margin: 1rem 0; text-align: center; overflow-wrap: anywhere; color: #ffe000; font-size: clamp(3rem, 12vw, 14rem); font-weight: 900; line-height: 1.1; }
 .lucky-result-amount { margin: .5rem 0; text-align: center; color: #00e5ff; font-size: clamp(1.75rem, 4vw, 3rem); font-weight: 800; }
 .lucky-result-hint { margin: .5rem 0 0; text-align: center; color: #b6c4d8; font-size: .9rem; }
+
+#table-soiree .score-excluded,
+.recap-detail-row .score-excluded { color: #ffd700 !important; font-weight: 800; }
+
+/* Dates réparties de haut en bas dans trois colonnes. */
+#table-recap { display: block; width: 100%; }
+#table-recap > thead { display: block; }
+#table-recap > thead tr, #table-recap > thead th { display: block; }
+#table-recap .recap-sort { background: transparent; color: var(--text); border: 0; cursor: pointer; }
+#table-recap .recap-date-grid { display: grid; grid-auto-flow: column; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(var(--recap-rows), auto); gap: .4rem 2rem; }
+#table-recap .recap-date-grid > tr { display: block; min-width: 0; }
+#table-recap .recap-date-actions { display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .5rem .25rem; }
+#table-recap .recap-date { background: transparent; border: 0; color: #ffd700; padding: .25rem; font: inherit; cursor: pointer; white-space: nowrap; }
+#table-recap .recap-date:hover { text-decoration: underline; }
+#table-recap .recap-pdf { display: inline-flex; padding: .35rem; }
+#table-recap .recap-details { display: block; overflow-x: auto; margin-top: 1rem; }
+#table-recap .recap-detail-row, #table-recap .recap-detail-row > td { display: block; }
+@media (max-width: 650px) {
+  #table-recap .recap-date-grid { gap: .4rem; overflow-x: auto; grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+}
+
+#comp-arranged-list .comp-item { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+#comp-arranged-list .comp-item { cursor:grab; }
+#comp-arranged-list .comp-selected { outline:2px solid #ffd700; background:#35456b; }
+#comp-arranged-list .comp-dragging { opacity:.5; }
+
+#comp-arranged-list { padding-bottom:2.5rem; }
+
+#comp-arranged-list .comp-place { color:#ffd700; font-weight:700; white-space:nowrap; margin-left:.5rem; }

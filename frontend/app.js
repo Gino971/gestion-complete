@@ -1,3 +1,6 @@
+import { showConfirmation } from './lib/confirmation.js'
+import { tableComposition, recapTableLabel } from './lib/recap-tables.js'
+import { isExcludedScore } from './lib/excluded-score.js'
 import { renderPrizeHelp } from './lib/prize-help.js'
 import { initPrintDocuments } from './lib/print-documents.js'
 import { exportPrintDocuments, restorePrintDocuments } from './lib/print-documents-store.js'
@@ -27,15 +30,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.16'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.16'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.16'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.16'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.16'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.16'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.16'
-import { initComposition } from './lib/composition.js?v=1.1.16'
-import initTimer from './timer.js?v=1.1.16'
+} from './api.js?v=1.1.17'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.17'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.17'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.17'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.17'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.17'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.17'
+import { initComposition } from './lib/composition.js?v=1.1.17'
+import initTimer from './timer.js?v=1.1.17'
 
 let rotationTools
 let rotationScoresReady
@@ -71,7 +74,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.16'
+const APP_VERSION = '1.1.17'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -81,20 +84,6 @@ const APP_VERSION = '1.1.16'
 })()
 
 const { askConfirm, _showCustomDialog, askTextInput, askChoiceVertical } = dialogsApi
-
-// Local confirmation (thumb) used by frontend flows. Kept minimal and resilient
-// so it works even when a global `showConfirmation` isn't present.
-function showConfirmation () {
-  try {
-    const overlay = document.getElementById('confirmation-overlay')
-    if (!overlay) return
-    overlay.classList.remove('hidden')
-    // Keep visible slightly longer so user notices it
-    setTimeout(() => {
-      try { overlay.classList.add('hidden') } catch (_e) {}
-    }, 1200)
-  } catch (e) { /* ignore */ }
-}
 
 // User request: disable all console output in the UI (silence logs/warns/errors)
 try {
@@ -1438,19 +1427,10 @@ async function triggerPrint (onDone, filename) {
     link.click()
     document.body.removeChild(link)
 
-    // Succès : afficher brièvement puis proposer de fermer
-    msgEl.textContent = '✅ PDF téléchargé !'
-    btnContainer.innerHTML = ''
-    const btnClose = document.createElement('button')
-    btnClose.textContent = 'OK'
-    btnClose.className = 'custom-dialog-btn-primary'
-    btnClose.addEventListener('click', () => {
-      URL.revokeObjectURL(url)
-      overlay.classList.add('hidden')
-      if (onDone) onDone()
-    })
-    btnContainer.appendChild(btnClose)
-    btnClose.focus()
+    overlay.classList.add('hidden')
+    if (onDone) onDone()
+    showConfirmation()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
   } catch (err) {
     console.error('Erreur PDF:', err)
     msgEl.textContent = 'Erreur : ' + (err.message || err)
@@ -2168,8 +2148,7 @@ async function updateRotationsDisplay () {
             const nbTablesForMv = getTableCountForMovement({ tirage: tiragePourLabel, modeExclu: exclus.length > 0 })
             const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv, { rotations: dernierDictRotations, tirage: tiragePourLabel }) : null
             const labelText = (mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tiragePourLabel)
-            const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
-            planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span>${getPlanCountsHtml()} ${commentHtml}`
+            planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span>${getPlanCountsHtml()}`
           } catch (_e) {
             planHeadingEl.textContent = 'Plan de table / Manches'
           }
@@ -2436,8 +2415,7 @@ async function updateRotationsDisplay () {
           const nbTablesForMv = getTableCountForMovement({ tirage: tiragePourLabel })
           const mvInfo = nbTablesForMv ? getMovementInfo(nbTablesForMv, { rotations: dernierDictRotations, tirage: tiragePourLabel }) : null
           const labelText = (mvInfo && mvInfo.label) ? mvInfo.label : getTypeMouvementLabelFromTirage(tiragePourLabel)
-          const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
-          planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span>${getPlanCountsHtml()} ${commentHtml}`
+          planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${labelText}">${labelText}</span>${getPlanCountsHtml()}`
         } catch (_e) {
           planHeadingEl.textContent = 'Plan de table'
         }
@@ -4784,9 +4762,7 @@ btnTirage.addEventListener('click', async () => {
     if (planHeadingEl) {
       const nbTables = getTableCountForMovement({ rotations: dernierDictRotations, tirage: res, modeExclu: !!(excluArr.length > 0 && excluArr[0]) })
       const mvInfo = getMovementInfo(nbTables, { rotations: dernierDictRotations })
-      // Show label and always-visible detailed comment (smaller font)
-      const commentHtml = (mvInfo && mvInfo.comment) ? `<span class="movement-comment">${mvInfo.comment}</span>` : ''
-      planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${mvInfo.label}">${mvInfo.label}</span>${getPlanCountsHtml()} ${commentHtml}`
+      planHeadingEl.innerHTML = `Plan de table : <span class="movement-label" title="${mvInfo.label}">${mvInfo.label}</span>${getPlanCountsHtml()}`
 
       // Update nb-parties max if applicable
       try {
@@ -5080,6 +5056,8 @@ async function renderFeuilleSoiree () {
   }
 
   let scores = await getScoresTournoi()
+  const liveExclusions = await getExclusTournoi() || []
+  const liveSerpentinRound = getSerpentinEnabled() && Number(nbPartiesInput.value) >= 2 ? Number(nbPartiesInput.value) : null
 
   // Filtrer les morts pour l'affichage
   scores = scores.filter(row => !row[0].toUpperCase().includes('MORT'))
@@ -5137,7 +5115,7 @@ async function renderFeuilleSoiree () {
     // Build rows data (collect existing scores) then sort so table shows highest totals first
     const allScores = scores // existing saved scores
 
-    const rowsData = listeTournoi.map((nom, originalIndex) => {
+    const rowsData = listeTournoi.filter(nom => !isMortPlayer({ nom })).map((nom, originalIndex) => {
       const row = findRowByName(allScores, nom) || [nom]
       const vals = row.slice(1).map(v => (v === '' ? '' : Number(v)))
       const manches = vals.slice(0, vals.length - 1)
@@ -5176,7 +5154,7 @@ async function renderFeuilleSoiree () {
       const mancheInputs = Array.from({ length: nbParties }, (_, idxM) => {
         const raw = r.manches[idxM]
         const val = (typeof raw === 'number' && raw !== 0) ? raw : ''
-        return `<td><input type="text" inputmode="decimal" spellcheck="false" autocorrect="off" class="manual-manche-input" data-nom="${encodeURIComponent(r.nom)}" data-manche="${idxM}" value="${val}" /></td>`
+        return `<td><input type="text" inputmode="decimal" spellcheck="false" autocorrect="off" class="manual-manche-input${isExcludedScore(r.nom, idxM, raw, liveExclusions, liveSerpentinRound) ? ' score-excluded' : ''}" data-nom="${encodeURIComponent(r.nom)}" data-manche="${idxM}" value="${val}" /></td>`
       }).join('')
 
       const totalDisplay = (r.hasAny && r.totalSaved !== null) ? r.totalSaved : ''
@@ -5583,7 +5561,7 @@ async function renderFeuilleSoiree () {
         `<td class="col-total" style="color:#ffb300; font-weight:bold;">${total}</td>`,
         `<td class="col-gain">${gainDisplay}</td>`,
         ...Array.from({ length: nbManchesMax }, (_, i) =>
-          `<td class="col-manche">${i < manches.length ? manches[i] : ''}</td>`
+          `<td class="col-manche${isExcludedScore(nom, i, manches[i], liveExclusions, liveSerpentinRound) ? ' score-excluded' : ''}">${i < manches.length ? manches[i] : ''}</td>`
         )
       ]
 
@@ -6526,58 +6504,39 @@ async function renderRecap () {
 
   const getSortMark = (c) => (recapSortState.col === c ? (recapSortState.order === 'asc' ? ' ▲' : ' ▼') : '')
 
-  // Render Header
-  thead.innerHTML = `
-    <tr>
-      <th class="sort-header" data-sort="date" style="cursor:pointer">Date${getSortMark('date')}</th>
-      <th>Action</th>
-    </tr>
-  `
-
-  // Attach Listener Header
-  thead.querySelectorAll('.sort-header').forEach(th => {
-    th.addEventListener('click', () => {
-      if (recapSortState.col === th.dataset.sort) {
-        recapSortState.order = recapSortState.order === 'asc' ? 'desc' : 'asc'
-      } else {
-        recapSortState.col = th.dataset.sort
-        recapSortState.order = 'desc'
-      }
-      renderRecap()
-    })
+  thead.innerHTML = `<tr><th><button type="button" class="recap-sort" title="Inverser l’ordre des dates">Date${getSortMark('date')}</button></th></tr>`
+  thead.querySelector('button').addEventListener('click', () => {
+    recapSortState.order = recapSortState.order === 'asc' ? 'desc' : 'asc'
+    renderRecap()
   })
-
-  tbodyRecap.innerHTML = recap
-    .map(
-      (t) => `<tr>
-      <td>
-        <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
-          ${formatDateFr(t.date)}
-          <button type="button" data-date="${t.date}" class="btn-trash btn-del-recap" title="Supprimer">🗑︎</button>
-        </div>
-      </td>
-      <td>
-        <button data-date="${t.date}" class="btn-secondary btn-show-recap" title="Détails">Afficher</button>
-        <button data-date="${t.date}" class="btn-secondary btn-export-recap-pdf" title="Export PDF">Export PDF</button>
-      </td>
-    </tr>`
-    )
-    .join('')
+  tbodyRecap.className = 'recap-date-grid'
+  tbodyRecap.style.setProperty('--recap-rows', Math.max(1, Math.ceil(recap.length / 3)))
+  tbodyRecap.innerHTML = recap.map(t => `<tr><td class="recap-date-actions">
+    <button type="button" data-date="${t.date}" class="btn-show-recap recap-date" title="Afficher le tournoi du ${formatDateFr(t.date)}">${formatDateFr(t.date)}</button>
+    <button type="button" data-date="${t.date}" class="btn-trash btn-del-recap" title="Supprimer le tournoi" aria-label="Supprimer le tournoi du ${formatDateFr(t.date)}">🗑︎</button>
+    <button type="button" data-date="${t.date}" class="btn-secondary btn-export-recap-pdf recap-pdf" title="Exporter en PDF" aria-label="Exporter en PDF le tournoi du ${formatDateFr(t.date)}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h8l4 4v7M14 2v5h5M6 2v11M5 22h14M12 12v7m-3-3 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </td></tr>`).join('')
+  let details = tableRecap.querySelector('.recap-details')
+  if (!details) {
+    details = document.createElement('tbody')
+    details.className = 'recap-details'
+    tableRecap.append(details)
+  }
+  details.replaceChildren()
 
   const closeAllRecaps = () => {
-    tbodyRecap.querySelectorAll('.recap-detail-row').forEach(row => row.remove())
+    details.replaceChildren()
   }
 
   // Handler STANDARD (avec Prime)
   tbodyRecap.querySelectorAll('.btn-show-recap').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation()
-      const tr = btn.closest('tr')
-      const nextTr = tr.nextElementSibling
+      const nextTr = details.firstElementChild
 
       // Gestion bascule affichage
       if (nextTr && nextTr.classList.contains('recap-detail-row')) {
-        if (nextTr.dataset.viewType === 'standard') {
+        if (nextTr.dataset.date === btn.dataset.date) {
           nextTr.remove() // Déjà ouvert => On ferme simple
           return
         }
@@ -6640,14 +6599,15 @@ async function renderRecap () {
       const detailRow = document.createElement('tr')
       detailRow.className = 'recap-detail-row'
       detailRow.dataset.viewType = 'standard'
+      detailRow.dataset.date = date
       detailRow.innerHTML = `
         <td colspan="2" style="padding: 10px;">
-            <h4 style="margin-top:0">Tournoi du ${formatDateFr(date)} (Standard)</h4>
+            <h4 style="margin-top:0">Tournoi du ${formatDateFr(date)}${recapTableLabel(tour) ? ` — ${recapTableLabel(tour)}` : ''}</h4>
 
             <div id="container-recap-std-${date.replace(/-/g, '')}"></div>
         </td>
       `
-      tr.insertAdjacentElement('afterend', detailRow)
+      details.append(detailRow)
 
       const renderInner = () => {
         const sorted = [...rowsData].sort((a, b) => {
@@ -6719,7 +6679,7 @@ async function renderRecap () {
     if (rewardedInMemHas) return `<span class="gain-rewarded">2.5€</span>`
     return val ? `<span class="gain-regular">${val}€</span>` : ''
   })()}</td>
-                        ${Array.from({ length: nbManches }, (_, i) => `<td class="col-manche">${row.manches[i] !== undefined ? row.manches[i] : ''}</td>`).join('')}
+                        ${Array.from({ length: nbManches }, (_, i) => `<td class="col-manche${isExcludedScore(row.nom, i, row.manches[i], tour.exclusions, tour.serpentinRound) ? ' score-excluded' : ''}">${row.manches[i] !== undefined ? row.manches[i] : ''}</td>`).join('')}
 
                      </tr>
                   `).join('')}
@@ -7185,7 +7145,12 @@ btnFinTournoi.addEventListener('click', async () => {
     }
     // Inclure les redistributions appliquées pour cette date afin de les retrouver dans le recap
     // Also persist any in-memory / displayed 'lucky' or 'rewarded' entries for this date (trace only in recap)
-    const newEntry = { date, scores: scoresSoiree, tableCount: getPrizeTableCount(scoresSoiree.length) }
+    const newEntry = {
+      date, scores: scoresSoiree, tableCount: getPrizeTableCount(scoresSoiree.length),
+      tableComposition: isManualModeActive() ? null : tableComposition(dernierDictRotations, getMode() === 'exclu'),
+      exclusions: await getExclusTournoi() || [],
+      serpentinRound: getSerpentinEnabled() && Number(nbPartiesInput.value) >= 2 ? Number(nbPartiesInput.value) : null
+    }
 
     // Each reward is reported by memory and the DOM; save it only once.
     const rewardsMap = new Map()

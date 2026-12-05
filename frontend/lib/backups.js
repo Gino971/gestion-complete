@@ -1,3 +1,5 @@
+import { showConfirmation } from './confirmation.js'
+
 // Sauvegarde et restauration : choix, fichiers et fenêtres partagés par le web et Electron.
 export function initBackups ({ collectBackupData, applyRestore, showAlert, askConfirm, _showCustomDialog }) {
   const inputBackupFile = document.getElementById('input-backup-file')
@@ -156,7 +158,7 @@ export function initBackups ({ collectBackupData, applyRestore, showAlert, askCo
       if (window.electronAPI && window.electronAPI.saveBackup) {
         const res = await window.electronAPI.saveBackup(filename, jsonStr)
         if (res.success) {
-          showAlert(`Sauvegarde réussie !\n\nDossier : Documents/Sauvegardes tournois de tarot\nFichier : ${filename}`)
+          showConfirmation()
           return
         } else {
           console.error(res.error)
@@ -173,7 +175,7 @@ export function initBackups ({ collectBackupData, applyRestore, showAlert, askCo
           })
           const data = await res.json()
           if (data.success) {
-            showAlert(`Sauvegarde réussie !\n\nFichier : ${filename}`)
+            showConfirmation()
             return
           }
         } catch (_e) { /* fallback au téléchargement */ }
@@ -190,6 +192,7 @@ export function initBackups ({ collectBackupData, applyRestore, showAlert, askCo
       a.click()
       document.body.removeChild(a)
 
+      showConfirmation()
       // Pause pour laisser le temps au téléchargement
       await new Promise(resolve => setTimeout(resolve, 1500))
       URL.revokeObjectURL(downloadUrl)

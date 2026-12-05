@@ -1,3 +1,4 @@
+import { showConfirmation } from './confirmation.js'
 import { initPdfHover } from './pdf-hover.js'
 import { listPrintDocuments, addPrintDocument, readPrintDocument, removePrintDocument } from './print-documents-store.js'
 
@@ -16,14 +17,14 @@ export function initPrintDocuments ({ notify, confirm }) {
   async function open (document) {
     if (window.electronAPI?.printDocuments) {
       await window.electronAPI.printDocuments('open', document.id)
-      status('PDF ouvert dans votre lecteur habituel. Imprimez-le depuis ce lecteur.')
+      showConfirmation()
       return
     }
     // Open synchronously from the click so the browser does not treat it as an automatic popup.
     const viewer = window.open('about:blank', '_blank')
     if (!viewer) {
       await download(document)
-      status('PDF téléchargé. Ouvrez-le dans votre lecteur habituel pour l’imprimer.')
+      showConfirmation()
       return
     }
     viewer.opener = null
@@ -32,7 +33,7 @@ export function initPrintDocuments ({ notify, confirm }) {
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
       viewer.location.replace(url)
       setTimeout(() => URL.revokeObjectURL(url), 300000)
-      status('PDF ouvert dans un nouvel onglet. Utilisez les commandes du lecteur PDF pour imprimer.')
+      showConfirmation()
     } catch (error) { viewer.close();throw error }
   }
   async function refresh () {
@@ -51,7 +52,7 @@ export function initPrintDocuments ({ notify, confirm }) {
       const dateCell = document.createElement('td');dateCell.textContent = new Date(d.added).toLocaleDateString('fr-FR')
       const actionCell = document.createElement('td'), actions = document.createElement('div');actions.className = 'print-doc-actions'
       for (const [label, action] of [
-        ['Supprimer', async () => { if (await confirm(`Supprimer « ${d.title} » des documents à imprimer ?`)) { await removePrintDocument(d.id);await refresh() } }]
+        ['Supprimer', async () => { if (await confirm(`Supprimer « ${d.title} » des documents à imprimer ?`)) { await removePrintDocument(d.id);await refresh();showConfirmation() } }]
       ]) {
         const button = document.createElement('button');button.type = 'button';button.className = 'btn-secondary';button.dataset.action = label === 'Supprimer' ? 'delete' : 'open';button.setAttribute('aria-label', label);button.innerHTML = label === 'Supprimer' ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M21 3L10 14M10 3H4a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6"/></svg>';button.title = `${label} « ${d.title} »`;button.onclick = run(action);if (label === 'Supprimer') button.className = 'btn-secondary btn-delete-action';actions.append(button)
       }
@@ -66,6 +67,7 @@ export function initPrintDocuments ({ notify, confirm }) {
       for (const file of files) { try { await addPrintDocument(file) } catch (error) { errors.push(`${file.name} : ${error.message}`) } }
       await refresh()
       if (errors.length) notify(errors.join('\n'))
+      else if (files.length) showConfirmation()
     } finally { $('print-doc-files').value = '';$('print-doc-add').disabled = false }
   })
   $('print-doc-folder').classList.toggle('hidden', !window.electronAPI?.printDocuments)

@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
             label.innerHTML='Exclu : <strong>Joueur de test au nom long</strong>';label.classList.remove('hidden')
             const after=button.getBoundingClientRect(),lr=label.getBoundingClientRect(),select=document.getElementById('select-rotation').getBoundingClientRect()
             if(Math.abs(before.left-after.left)>1 || Math.abs(before.top-after.top)>1)issues.push('Validation button moved when excluded player appeared')
-            if(Math.abs(lr.left-root.querySelector('.score-entry-actions').getBoundingClientRect().left)>1 || lr.right>select.left || Math.abs(lr.top-select.top)>25)issues.push('Excluded player must stay on the left of the command row')
+            if(Math.abs(lr.left-root.querySelector('.screen-command-bar').getBoundingClientRect().left)>1 || lr.right>select.left || Math.abs(lr.top-select.top)>25)issues.push('Excluded player must stay on the left of the command row')
             inspect();label.classList.add('hidden')
           }
           if(screen==='arbitrage'){

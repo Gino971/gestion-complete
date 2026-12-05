@@ -29,8 +29,11 @@ app.whenReady().then(async () => {
           for(const name of Object.keys(expected))assert(JSON.stringify(actual[name])===JSON.stringify(expected[name]),'Gain/rank changed for '+name+' after sorting '+column)
         }
       }
+      const manualApp=await import(document.querySelector('script[type=module][src^="app.js"]').src)
+      manualApp.setListeTournoiForTests([...Object.keys(snapshot()),'Mort 1','Mort 2'])
       document.getElementById('cb-manual-entry').checked=true;document.getElementById('cb-manual-entry').dispatchEvent(new Event('change'));await wait()
       const manual=snapshot()
+      assert(Object.keys(manual).length===8 && !Object.keys(manual).some(name=>name.startsWith('Mort')),'Morts must not appear in manual entry')
       assert(manual['Test 8'][0]==='4€' && manual['Test 1'][0]==='','Manual gains do not follow total-score rank')
       document.getElementById('cb-manual-entry').checked=false;document.getElementById('cb-manual-entry').dispatchEvent(new Event('change'));await wait()
       const api=await import('./api.js'),ui=await import(document.querySelector('script[type=module][src^="app.js"]').src),engine=await import('./rotations.js')
@@ -48,10 +51,25 @@ app.whenReady().then(async () => {
       }
       document.getElementById('btn-fin-tournoi').click();await new Promise(r=>setTimeout(r,500))
       const saved=(await api.getRecap()).find(t=>t.date==='2026-12-05');assert(saved?.tableCount===3,'Actual number of tables not saved in recap')
+      const recapEntries=await api.getRecap()
+      for(let day=6;day<=12;day++)recapEntries.push({...saved,date:'2026-12-'+String(day).padStart(2,'0')})
+      await api.setRecap(recapEntries)
       const nextPlayers=Array.from({length:40},(_,i)=>({nom:'Suivant '+i,numero:i+1}))
       ui.setDernierDictRotations(engine.calculRotationsRainbow(nextPlayers,2))
       document.querySelector('[data-screen=recap]').click();await wait()
+      document.querySelector('.recap-sort').click();await wait()
+      document.querySelector('.recap-sort').click();await wait()
+      const dateButtons=[...document.querySelectorAll('#table-recap .btn-show-recap')]
+      assert(dateButtons.length===recapEntries.length,'Missing recap dates: '+dateButtons.length+' / '+recapEntries.length)
+      const boxes=dateButtons.map(b=>b.getBoundingClientRect())
+      assert(boxes[1].top>boxes[0].top && Math.abs(boxes[1].left-boxes[0].left)<8,'Dates must fill down first '+JSON.stringify(boxes.map(b=>({x:b.x,y:b.y}))))
+      assert(boxes[Math.ceil(dateButtons.length/3)].left>boxes[0].left && Math.abs(boxes[Math.ceil(dateButtons.length/3)].top-boxes[0].top)<1,'Next column must start at top')
+      assert([...document.querySelectorAll('.btn-export-recap-pdf')].every(b=>b.querySelector('svg')),'PDF icons missing')
       document.querySelector('.btn-show-recap[data-date="2026-12-05"]').click();await new Promise(r=>setTimeout(r,400))
+      const recapTable=document.querySelector('.table-recap-tournoi')
+      const firstCell=recapTable.querySelector('tbody tr td').getBoundingClientRect()
+      const header=recapTable.querySelector('thead th').getBoundingClientRect()
+      assert(firstCell.top>=header.bottom-1,'Recap header overlaps first player')
       const recapGains=[...document.querySelectorAll('.recap-detail-row td.col-gain')].map(cell=>cell.textContent.trim()).filter(Boolean)
       assert(JSON.stringify(recapGains)===JSON.stringify(['5€','3€','2.5€']),'Saved recap used new tournament table count: '+JSON.stringify(recapGains))
 

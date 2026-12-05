@@ -74,13 +74,20 @@ app.whenReady().then(async ()=>{
       assert((await api.loadJoueursTournoi()).length===14,'browser persistence failed')
       await app.updateRotationsDisplay()
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
-      assert(document.querySelectorAll('#rt-encounters article').length===14,'browser encounters missing')
+      assert(document.querySelectorAll('#rt-encounters article').length===2,'browser encounters missing')
       document.querySelector('[data-screen="parcours"]').click();await new Promise(r=>setTimeout(r,150))
       document.getElementById('rt-pdf').click();await new Promise(r=>setTimeout(r,500))
       assert(document.getElementById('rt-pdf-dialog').open,'browser PDF missing')
       const url=document.getElementById('rt-pdf-download').href
       assert((await (await fetch(url)).arrayBuffer()).byteLength>1000,'browser PDF not generated')
       assert(document.getElementById('rt-printer-controls').hidden,'desktop printing controls visible on web')
+      assert(document.getElementById('rt-pdf-print').textContent==='Ouvrir le PDF','PDF button should open the document')
+      let openedPDF=''
+      const capturePDF=e=>{const link=e.target.closest('a[target="_blank"]');if(link){openedPDF=link.href;e.preventDefault()}}
+      document.addEventListener('click',capturePDF,true)
+      document.getElementById('rt-pdf-print').click();await new Promise(r=>setTimeout(r,100))
+      document.removeEventListener('click',capturePDF,true)
+      assert(openedPDF===url,'PDF must open directly without requesting print')
       document.getElementById('rt-pdf-close').click()
       document.querySelector('[data-screen="arbitrage"]').click();await new Promise(r=>setTimeout(r,300))
       assert(document.querySelectorAll('#arb-list .arb-library-row').length===6,'six fascicules missing on Pages')

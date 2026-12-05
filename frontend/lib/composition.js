@@ -8,6 +8,13 @@ export function initComposition (api) {
   const compCancelBtn = document.getElementById('comp-cancel')
 
   let compositionPreviewBackup = null
+  let selectedPlayer = null, draggedPlayer = null
+
+  function clearSelection () {
+    selectedPlayer?.classList.remove('comp-selected')
+    selectedPlayer?.setAttribute('aria-pressed', 'false')
+    selectedPlayer = null
+  }
 
   function normalizePlayerName (name) {
     return String(name || '').trim().toLowerCase()
@@ -27,6 +34,7 @@ export function initComposition (api) {
 
   async function openCompositionModal () {
     compositionPreviewBackup = null
+    clearSelection()
     if (!compOverlay) return
     let avail = (api.getListeTournoi() || []).filter(n => n && String(n).trim() !== '')
     let exclSet = new Set()
@@ -173,6 +181,7 @@ export function initComposition (api) {
 
   function closeCompositionModal () {
     if (!compOverlay) return
+    clearSelection()
     compOverlay.classList.add('hidden')
     try {
       if (compositionPreviewBackup) {
@@ -182,6 +191,24 @@ export function initComposition (api) {
       }
     } catch (_e) {}
     try { api.updateRotationsDisplay() } catch (_e) {}
+  }
+
+  function updatePlacementLabels (rotations) {
+    const positions = new Map()
+    const firstRound = Object.values(rotations || {})[0] || []
+    firstRound.forEach((table, tableIndex) => {
+      ;(table.joueurs || []).forEach((player, index) => {
+        if (!player?.nom) return
+        const seat = ['N', 'S', 'E', 'O', 'X1'][index] || '?'
+        const tableNumber = table.table ?? tableIndex + 1
+        positions.set(normalizePlayerName(player.nom), index < 4 ? `${seat}${tableNumber}` : `${seat} · T${tableNumber}`)
+      })
+    })
+    compArrangedList.querySelectorAll('.comp-item').forEach(item => {
+      const position = positions.get(normalizePlayerName(decodeURIComponent(item.dataset.nom))) || ''
+      const badge = item.querySelector('.comp-place')
+      if (badge) badge.textContent = position
+    })
   }
 
   async function syncCompositionToPlan () {
@@ -266,6 +293,7 @@ export function initComposition (api) {
         }
         api.setDernierFullTirage(previewFullTirage)
         api.setDernierDictRotations(dict)
+        updatePlacementLabels(dict)
         await api.updateRotationsDisplay()
         try { if (typeof api.mettreAJourSelectRotationsEtTables === 'function') await api.mettreAJourSelectRotationsEtTables() } catch (_e) {}
       } catch (e) {
@@ -276,6 +304,13 @@ export function initComposition (api) {
     }
   }
 
+  function insertPlayer (first, second = null) {
+    if (!first || first === second) return
+    compArrangedList.insertBefore(first, second)
+    clearSelection()
+    try { syncCompositionToPlan() } catch (_e) {}
+  }
+
   if (compAvailableList && compArrangedList) {
     compAvailableList.addEventListener('click', (ev) => {
       const it = ev.target.closest('.comp-item')
@@ -284,23 +319,67 @@ export function initComposition (api) {
       const placed = document.createElement('div')
       placed.className = 'comp-item placed'
       placed.dataset.nom = encodeURIComponent(name)
-      placed.textContent = name
+      const label = document.createElement('span')
+      label.textContent = name
+      placed.append(label)
+      const badge = document.createElement('span')
+      badge.className = 'comp-place'
+      placed.append(badge)
+      placed.draggable = true
+      placed.tabIndex = 0
+      placed.setAttribute('role', 'button')
+      placed.setAttribute('aria-pressed', 'false')
+      placed.title = 'Glissez devant un joueur, ou touchez le joueur à déplacer puis celui devant lequel l’insérer'
       compArrangedList.appendChild(placed)
       it.remove()
+      if (compAvailableList.children.length === 1) {
+        compAvailableList.firstElementChild.click()
+        return
+      }
       try { syncCompositionToPlan() } catch (_e) {}
     })
 
     compArrangedList.addEventListener('click', (ev) => {
       const it = ev.target.closest('.comp-item')
-      if (!it) return
-      const name = decodeURIComponent(it.dataset.nom || '')
-      const back = document.createElement('div')
-      back.className = 'comp-item'
-      back.dataset.nom = encodeURIComponent(name)
-      back.textContent = name
-      compAvailableList.appendChild(back)
-      it.remove()
-      try { syncCompositionToPlan() } catch (_e) {}
+      if (!it) {
+        if (selectedPlayer && ev.target === compArrangedList) insertPlayer(selectedPlayer)
+        return
+      }
+      if (selectedPlayer === it) clearSelection()
+      else if (selectedPlayer) insertPlayer(selectedPlayer, it)
+      else {
+        selectedPlayer = it
+        it.classList.add('comp-selected')
+        it.setAttribute('aria-pressed', 'true')
+      }
+    })
+    compArrangedList.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') clearSelection()
+      if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.comp-item')) {
+        ev.preventDefault();ev.target.click()
+      }
+    })
+    compArrangedList.addEventListener('dragstart', ev => {
+      draggedPlayer = ev.target.closest('.comp-item')
+      if (!draggedPlayer) return
+      clearSelection()
+      ev.dataTransfer.effectAllowed = 'move'
+      ev.dataTransfer.setData('text/plain', draggedPlayer.dataset.nom)
+      draggedPlayer.classList.add('comp-dragging')
+    })
+    compArrangedList.addEventListener('dragover', ev => {
+      if (draggedPlayer) {
+        ev.preventDefault();ev.dataTransfer.dropEffect = 'move'
+      }
+    })
+    compArrangedList.addEventListener('drop', ev => {
+      if (!draggedPlayer) return
+      ev.preventDefault()
+      insertPlayer(draggedPlayer, ev.target.closest('.comp-item'))
+    })
+    compArrangedList.addEventListener('dragend', () => {
+      draggedPlayer?.classList.remove('comp-dragging')
+      draggedPlayer = null
     })
   }
 

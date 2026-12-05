@@ -80,6 +80,20 @@ export function encounters (rotations) {
   return { stats, totals, repeatedPairs: [...pairs].filter(([, n]) => n > 1) }
 }
 
+export function summarizeTableVisits (stats, names = []) {
+  const players = new Set([...names, ...stats.keys()].filter(name => name && !isMort({ nom: name })))
+  const result = {}
+  for (const kind of ['three', 'five']) {
+    const groups = new Map()
+    for (const name of players) {
+      const times = stats.get(name)?.[kind] || 0
+      groups.set(times, (groups.get(times) || 0) + 1)
+    }
+    result[kind] = [...groups].sort(([a], [b]) => a - b).map(([times, players]) => ({ times, players }))
+  }
+  return result
+}
+
 export function itinerary (rotations, name, exclusions = []) {
   return Object.entries(rotations).map(([key, tables], index) => {
     for (const table of tables) {

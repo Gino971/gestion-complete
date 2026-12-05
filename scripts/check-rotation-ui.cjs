@@ -85,7 +85,7 @@ app.whenReady().then(async ()=>{
       assert(core.signature(app.dernierDictRotations)===after,'exchange changed a scored round');assert(document.getElementById('custom-dialog-message').textContent.includes('protég'),'exchange protection message missing');document.querySelector('#custom-dialog-buttons button').click()
       localStorage.removeItem('validated_manches_data')
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
-      assert(document.querySelectorAll('#rt-encounters article').length===14,'encounter cards missing')
+      assert(document.querySelectorAll('#rt-encounters article').length===2,'encounter summary groups missing')
       document.querySelector('[data-screen="parcours"]').click();await new Promise(r=>setTimeout(r,150))
       assert(document.querySelectorAll('#rt-itineraries article').length===14,'itineraries missing');assert(!document.getElementById('screen-parcours').classList.contains('hidden'),'parcours navigation failed')
       document.getElementById('rt-player').value=names[0];document.getElementById('rt-player').dispatchEvent(new Event('change'))
@@ -175,10 +175,10 @@ app.whenReady().then(async ()=>{
       document.getElementById('nb-parties').value='3';document.getElementById('cb-serpentin').checked=true
       app.setDernierDictRotations(plan);await app.updateRotationsDisplay()
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
-      assert(document.getElementById('rt-summary').textContent.includes('6 répétition(s)'),'full plan recap excluded unvalidated rounds')
+      assert(document.getElementById('rt-summary').textContent.includes('6 répétitions'),'full plan recap excluded unvalidated rounds')
       app.setDernierDictRotations({...plan,'Rotation 3':plan['Manche 1']});await app.updateRotationsDisplay()
-      assert(document.getElementById('rt-summary').textContent.includes('6 répétition(s)'),'serpentin was counted in encounter recap')
-      assert(document.getElementById('rt-summary').textContent.includes('2 manche(s)'),'regular round count includes serpentin')
+      assert(document.getElementById('rt-summary').textContent.includes('6 répétitions'),'serpentin was counted in encounter recap')
+      assert(document.getElementById('rt-summary').textContent==='6 répétitions','Encounter summary should contain only repetition count')
       localStorage.removeItem('validated_manches_data');document.getElementById('cb-serpentin').checked=false
     })()`)
     // A real unconstrained draw starts from a separate twelve-player tournament.

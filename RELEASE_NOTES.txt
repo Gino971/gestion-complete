@@ -1,9 +1,13 @@
-Gestion Tournoi Tarot 1.1.16
+Gestion Tournoi Tarot 1.1.17
 
-- Nom du chanceux affiché en très gros sur toute la fenêtre à la fin du tirage.
-- Taille du nom adaptée à la fenêtre, y compris pour les noms longs.
-- Retour au tableau par un clic ou la touche Échap, sans perdre le résultat.
-- Colonnes des scores stabilisées pendant l’animation et à l’apparition du gain.
-- Contrastes conservés, sans changement de dimensions des lignes.
+- En-têtes uniformisés : titres centrés, icônes et commandes alignées.
+- Récapitulatif sur trois colonnes, dates cliquables, suppression et export PDF par icônes.
+- Composition des tables conservée dans les nouveaux récapitulatifs et affichée à côté de la date.
+- Points de l’exclu en jaune dans Tournoi et les nouveaux récapitulatifs.
+- Composition manuelle par insertion : glisser-déposer ou deux touchers, places actualisées et dernier joueur ajouté automatiquement.
+- Morts masqués en saisie manuelle.
+- Rencontres simplifié avec regroupement des passages aux tables à 3 et à 5.
+- Noms agrandis sur les fiches de suivi ; ouverture du PDF sans impression automatique dans le navigateur.
+- Confirmations de réussite par pouce et aide actualisée.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

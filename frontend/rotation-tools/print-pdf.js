@@ -42,12 +42,12 @@ export async function createTrackingSheetsPdf (plan, playerId = 0) {
     page.drawRectangle({ x: left * mm, y: pageHeight - (top + 122.5) * mm,
       width: 92.5 * mm, height: 122.5 * mm, borderWidth: 0.5,
       borderColor: grey, borderDashArray: [2, 2] })
-    text(`Fiche de suivi`, x, top + 9.2, 15, bold)
-    text(`Gestion · ${plan.count} joueurs · ${plan.rounds} manches`, x, top + 15.5, 10.5)
+    text(`Fiche de suivi`, x, top + 8.5, 11, bold)
+    text(`Gestion · ${plan.count} joueurs · ${plan.rounds} manches`, x, top + 13.5, 9)
     const name = plan.names[id - 1].replace(/[^\x20-\x7e\xa0-\xffŒœŸ]/g, '?')
-    const nameSize = Math.min(10.5, 76 * mm / Math.max(1, regular.widthOfTextAtSize(name, 1)))
-    text(name, x, top + 25, nameSize)
-    line(x, top + 26.5, right, top + 26.5)
+    const nameSize = Math.min(30, (right - x) * mm / Math.max(1, bold.widthOfTextAtSize(name, 1)))
+    centered(name, (x + right) / 2, top + 22, nameSize, bold)
+    line(x, top + 29, right, top + 29)
 
     const tableTop = top + 31
     const bodyTop = tableTop + 12

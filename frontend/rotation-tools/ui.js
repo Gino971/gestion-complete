@@ -1,4 +1,4 @@
-import { clone, signature, optimizePlan, exchange, encounters, itinerary, isMort, encounterPlan } from './core.js'
+import { clone, signature, optimizePlan, exchange, encounters, itinerary, isMort, encounterPlan, summarizeTableVisits } from './core.js'
 import { createTrackingSheetsPdf } from './print-pdf.js'
 import { initLibrary, readLibrary, writeLibrary } from './library.js'
 
@@ -141,16 +141,18 @@ export function initRotationTools (api) {
     const planned = api.get() || history?.current || {}
     const encounterRounds = encounterPlan(planned, api.serpentinRound())
     const stats = encounters(encounterRounds)
-    const roundCount = Object.keys(encounterRounds).length
-    const prefix = `Plan complet hors serpentin · ${roundCount} manche(s)`
-    $('rt-summary').textContent = `${prefix} · ${stats.totals.at(-1) || 0} répétition(s) au total. Exempts compris, morts exclus.${roundCount ? '' : ' Aucune manche à analyser pour cette sélection.'}`
-    for (const [name, row] of stats.stats) {
-      const repeats = [...row.pairs].filter(([, n])=>n > 1)
+    const repetitions = stats.totals.at(-1) || 0
+    $('rt-summary').textContent = `${repetitions} répétition${repetitions > 1 ? 's' : ''}`
+    const visits = summarizeTableVisits(stats.stats, names)
+    for (const [kind, size] of [['three', 3], ['five', 5]]) {
       const card = document.createElement('article');card.className = 'rt-card'
-      const heading = document.createElement('h3');heading.textContent = name
-      const text = document.createElement('p');text.textContent = repeats.length ? repeats.map(([other, n])=>`${other} : ensemble sur ${n} manches → ${n - 1} répétition${n > 2 ? 's' : ''}`).join(' · ') : 'Aucune répétition'
-      const visits = document.createElement('p');visits.textContent = `Tables à 3 : ${row.three} · Tables à 5 : ${row.five}`
-      card.append(heading, text, visits);$('rt-encounters').append(card)
+      const heading = document.createElement('h3');heading.textContent = `Tables à ${size}`;card.append(heading)
+      for (const group of visits[kind]) {
+        const line = document.createElement('p')
+        line.textContent = `${group.players} joueur${group.players > 1 ? 's' : ''} ${group.players > 1 ? 'jouent' : 'joue'} ${group.times} fois à ${size}`
+        card.append(line)
+      }
+      $('rt-encounters').append(card)
     }
     for (const name of names.filter(n=>!$('rt-player').value || n === $('rt-player').value)) {
       const card = document.createElement('article');card.className = 'rt-card'
@@ -185,12 +187,12 @@ export function initRotationTools (api) {
     $('rt-pdf-instructions').textContent = direct
       ? 'Choisissez l’imprimante et le nombre de copies, puis cliquez sur Imprimer. Les fiches sont envoyées directement à l’imprimante.'
       : desktop ? 'Pour imprimer, cliquez sur « Ouvrir pour imprimer », enregistrez le PDF puis utilisez Imprimer dans l’application PDF du Mac ou du PC.'
-        : 'Pour Canon PRINT, partagez le PDF ou ouvrez le fichier enregistré dans l’application d’impression.'
+        : 'Cliquez sur « Ouvrir le PDF », puis utilisez la commande Imprimer du lecteur PDF. Vous pouvez aussi télécharger ou partager le document.'
     const file = new File([blob], filename, { type: 'application/pdf' })
     $('rt-pdf-share').hidden = !navigator.canShare?.({ files: [file] })
     $('rt-pdf-share').onclick = run(async ()=>{try {await navigator.share({ files: [file], title: 'Fiches de suivi' })} catch (error){if (error.name !== 'AbortError') throw error}})
     $('rt-pdf-dialog').showModal()
-    $('rt-pdf-print').textContent = direct ? 'Imprimer' : desktop ? 'Ouvrir pour imprimer' : 'Imprimer'
+    $('rt-pdf-print').textContent = direct ? 'Imprimer' : desktop ? 'Ouvrir pour imprimer' : 'Ouvrir le PDF'
     $('rt-printer-controls').hidden = !direct
     $('rt-print-status').textContent = ''
     let sending = false
@@ -217,7 +219,13 @@ export function initRotationTools (api) {
     $('rt-printers-refresh').onclick = run(refreshPrinters)
     $('rt-pdf-print').disabled = false
     $('rt-pdf-print').onclick = run(async ()=>{
-      if (!direct) return desktop ? saveDesktop(true) : $('rt-pdf-frame').contentWindow.print()
+      if (!direct) {
+        if (desktop) return saveDesktop(true)
+        const link = document.createElement('a')
+        link.href = pdfUrl;link.target = '_blank';link.rel = 'noopener'
+        document.body.append(link);link.click();link.remove()
+        return
+      }
       if (sending) return
       sending = true;$('rt-pdf-print').disabled = true;$('rt-printers-refresh').disabled = true
       $('rt-print-status').textContent = 'Envoi à l’imprimante…'
@@ -248,7 +256,7 @@ export function initRotationTools (api) {
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
       $('rt-pdf-page-count').textContent = `Aperçu de la première page · ${preview.numPages} page(s) dans le PDF.`
       if (print && !direct) await saveDesktop(true)
-    } else if (print) $('rt-pdf-frame').addEventListener('load', ()=>{$('rt-pdf-frame').contentWindow.print()}, { once: true })
+    }
   }
   $('rt-player').onchange = render
   $('rt-prev').onclick = ()=>{const el = $('rt-player');el.selectedIndex = Math.max(1, el.selectedIndex - 1);render()}

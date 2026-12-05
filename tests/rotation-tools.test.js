@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { calculRotationsRainbow, getMovementInfo } from '../frontend/rotations.js'
-import { optimizePlan, exchange, encounters, itinerary, clone, signature } from '../frontend/rotation-tools/core.js'
+import { optimizePlan, exchange, encounters, itinerary, clone, signature, summarizeTableVisits } from '../frontend/rotation-tools/core.js'
 import { createTrackingSheetsPdf } from '../frontend/rotation-tools/print-pdf.js'
 import { PDFDocument } from '../frontend/rotation-tools/vendor/pdf-lib.esm.min.js'
 
@@ -91,4 +91,12 @@ test('Howell header does not promise constant shifts or fixed North seats', () =
     assert.doesNotMatch(info.comment, /fixe|[+−-]\d/)
   }
   assert.match(getMovementInfo(6).comment, /S \+1/)
+})
+
+test('visit summary groups players by frequency, including never-played visits and excluding morts', () => {
+  const stats = new Map([['A', { three: 1, five: 0 }], ['B', { three: 1, five: 2 }], ['C', { three: 1, five: 0 }], ['D', { three: 0, five: 2 }]])
+  assert.deepEqual(summarizeTableVisits(stats, ['A', 'B', 'C', 'D', 'Exclu', 'Mort 1']), {
+    three: [{ times: 0, players: 2 }, { times: 1, players: 3 }],
+    five: [{ times: 0, players: 3 }, { times: 2, players: 2 }]
+  })
 })

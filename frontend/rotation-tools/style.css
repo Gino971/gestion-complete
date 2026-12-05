@@ -159,24 +159,25 @@ main .screen h2, main .screen h3, main .screen h4, dialog h2 { text-align:center
 }
 @media print { #composition-overlay .modal-actions { position:static; } }
 
-/* Symmetric space keeps the title centered independently of the right-hand switch. */
+/* One compact command row, with a centered heading. */
 #screen-plan > .screen-command-bar {
-  display:grid;
-  grid-template-columns:110px minmax(0,1fr) 110px;
-  align-items:center;
-  gap:.35rem .75rem;
+  display:grid; grid-template-columns:120px minmax(0,1fr) 120px;
+  align-items:center; gap:.5rem;
 }
 #screen-plan .plan-header-actions { display:contents; }
-#screen-plan #plan-heading { grid-column:2; grid-row:1; width:100%; text-align:center; }
-#screen-plan #plan-heading .movement-comment { display:block; width:100%; max-width:none; margin:.35rem 0 0; text-align:center; }
-#screen-plan .plan-header-actions > .actions { grid-column:3; grid-row:1; align-self:start; justify-self:end; margin:.2rem 0 0; }
-#screen-plan > .screen-command-bar > .rt-toolbar { grid-column:1 / -1; grid-row:2; margin:0; justify-content:center; gap:.5rem; }
-@media (max-width:600px) {
-  #screen-plan > .screen-command-bar { grid-template-columns:minmax(0,1fr) auto; gap:.3rem; }
-  #screen-plan #plan-heading { grid-column:1 / -1; }
-  #screen-plan .plan-header-actions > .actions { grid-column:2; grid-row:2; margin:0; }
-  #screen-plan > .screen-command-bar > .rt-toolbar { grid-column:1; }
-  #screen-plan > .screen-command-bar > .rt-toolbar button { padding:.35rem .45rem; font-size:.8rem; }
+#screen-plan #plan-heading {
+  grid-column:2; grid-row:1; width:100%; min-width:0; margin:0;
+  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  font-size:clamp(.85rem,1.8vw,1.6rem);
+}
+#screen-plan .plan-header-actions > .actions { grid-column:3; grid-row:1; justify-self:end; margin:0; }
+#screen-plan > .screen-command-bar > .rt-toolbar { grid-column:1; grid-row:1; margin:0; flex-wrap:nowrap; gap:.25rem; }
+#screen-plan > .screen-command-bar > .rt-toolbar button { display:inline-flex; padding:.3rem; align-items:center; justify-content:center; }
+@media (max-width:650px) {
+  #screen-plan > .screen-command-bar { grid-template-columns:90px minmax(0,1fr) 90px; gap:.25rem; }
+  #screen-plan > .screen-command-bar > .rt-toolbar button { padding:.15rem; }
+  #screen-plan > .screen-command-bar > .rt-toolbar button svg { width:20px; height:20px; }
+  #screen-plan .plan-view-switch { gap:.15rem; transform:scale(.75); transform-origin:right center; }
 }
 #screen-plan #plan-heading .plan-counts { font-size:.75em; font-weight:600; white-space:nowrap; }
 
@@ -349,4 +350,115 @@ main .screen h2, main .screen h3, main .screen h4, dialog h2, dialog h3 {
   #screen-joueurs > .screen-header > .screen-title { grid-column:1; }
   #screen-joueurs > .screen-header > .screen-actions { grid-column:1; grid-row:2; }
   #screen-joueurs .screen-actions .header-nb-parties { flex-direction:row; }
+}
+
+/* Tournoi : commandes stables autour du titre réellement centré. */
+#screen-soiree > .screen-header.screen-command-bar {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:.5rem 1rem; align-items:center;
+}
+#screen-soiree > .screen-header > .screen-title {
+  grid-column:2; grid-row:1; width:auto; position:relative;
+}
+#screen-soiree .screen-title h2 { margin:0; white-space:nowrap; }
+#screen-soiree .screen-title > .btn-delete-action {
+  position:absolute; left:100%; margin-left:.5rem;
+}
+#screen-soiree > .screen-header > .screen-center {
+  grid-column:1; grid-row:1; justify-self:start; justify-content:flex-start;
+}
+#screen-soiree > .screen-header > .actions {
+  grid-column:3; grid-row:1; justify-self:end; margin:0;
+}
+#screen-soiree .soiree-date { display:flex; align-items:center; gap:.4rem; white-space:nowrap; }
+#screen-soiree > .screen-header > .actions { display:flex; flex-wrap:nowrap; gap:.5rem; }
+#screen-soiree #btn-fin-tournoi { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; padding:.45rem; }
+@media (max-width:800px) {
+  #screen-soiree > .screen-header.screen-command-bar { gap:.4rem; }
+  #screen-soiree .screen-title h2 { font-size:clamp(.85rem,2.7vw,1.5rem); }
+  #screen-soiree #btn-lucky-draw, #screen-soiree #btn-fin-tournoi { font-size:clamp(.7rem,1.8vw,1rem); padding:.4rem; }
+  #screen-soiree .screen-title > .btn-delete-action { margin-left:.15rem; padding:.1rem; }
+  #screen-soiree #btn-lucky-draw .lucky-cornicello { width:20px; height:26px; }
+}
+@media (max-width:480px) {
+  #screen-soiree .screen-title h2 { font-size:.75rem; }
+  #screen-soiree #btn-lucky-draw { max-width:76px; }
+  #screen-soiree #btn-fin-tournoi { max-width:72px; white-space:normal; }
+  #screen-soiree .screen-title > .btn-delete-action svg { width:14px; height:14px; }
+}
+@media (max-width:480px) {
+  #screen-soiree .screen-title > .btn-delete-action { width:18px; height:30px; }
+  #screen-soiree #btn-fin-tournoi { max-width:64px; padding:.3rem; font-size:.65rem; }
+}
+
+@media (max-width:1100px) {
+  #screen-soiree .soiree-date > span { display:none; }
+  #screen-soiree .soiree-date input { width:125px; padding:.3rem; }
+}
+@media (max-width:650px) {
+  #screen-soiree #btn-lucky-draw { font-size:0; width:38px; }
+  #screen-soiree .soiree-date input { width:94px; font-size:.65rem; padding:.15rem; }
+  #screen-soiree > .screen-header > .actions { gap:.2rem; }
+  #screen-soiree #btn-fin-tournoi { padding:.2rem; }
+  #screen-soiree #btn-fin-tournoi svg { width:18px; height:18px; }
+}
+@media (max-width:480px) {
+  #screen-soiree .screen-title h2 { font-size:.62rem; }
+  #screen-soiree .soiree-date input { width:86px; }
+}
+#screen-soiree .soiree-date input { min-width:0; box-sizing:border-box; }
+#screen-soiree > .screen-header > .screen-title { display:flex; gap:0; }
+
+#screen-soiree #btn-fin-tournoi { background:none; border:none; color:#4caf50; font-size:3rem; padding:2px 8px; margin:0; line-height:1; }
+@media (max-width:650px) {
+  #screen-soiree #btn-fin-tournoi { font-size:1.6rem; padding:2px; }
+}
+
+#screen-feuille > .screen-command-bar {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:.5rem;
+}
+#screen-feuille > .screen-command-bar > h2 { grid-column:2; grid-row:1; margin:0; white-space:nowrap; }
+#screen-feuille #select-rotation-exclu { grid-column:1; grid-row:1; }
+#screen-feuille .score-entry-actions { grid-column:3; grid-row:1; display:flex; flex-wrap:nowrap; align-items:center; justify-self:end; margin:0; }
+#screen-feuille #btn-validate-manche-header { margin:0; flex-shrink:0; }
+#screen-feuille #five-player-extra-control { margin-right:1rem; }
+@media (max-width:1100px) {
+  #screen-feuille .score-entry-actions { display:contents; }
+  #screen-feuille #select-rotation { grid-column:3; grid-row:1; justify-self:end; margin-right:3rem; max-width:110px; }
+  #screen-feuille #btn-validate-manche-header { grid-column:3; grid-row:1; justify-self:end; }
+  #screen-feuille #five-player-extra-control { grid-column:1 / -1; grid-row:2; justify-self:end; margin:0; }
+}
+@media (max-width:650px) {
+  #screen-feuille > .screen-command-bar > h2 { font-size:1rem; }
+  #screen-feuille #btn-validate-manche-header { font-size:2rem; padding:2px; }
+  #screen-feuille #select-rotation { margin-right:2rem; max-width:65px; font-size:.75rem; padding:.2rem; }
+  #screen-feuille #select-rotation-exclu { font-size:.7rem; }
+}
+#screen-feuille #btn-validate-manche-header { width:44px; padding:2px; box-sizing:border-box; }
+@media (max-width:1100px) {
+  #screen-feuille #select-rotation { margin-right:52px; }
+}
+@media (max-width:650px) {
+  #screen-feuille #btn-validate-manche-header { width:30px; }
+  #screen-feuille #select-rotation { margin-right:34px; }
+}
+
+:is(#screen-classement, #screen-cognin) > .screen-header.screen-command-bar {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:.5rem;
+}
+:is(#screen-classement, #screen-cognin) > .screen-header > .screen-title {
+  grid-column:2; grid-row:1; display:flex; position:relative; width:auto; gap:0;
+}
+:is(#screen-classement, #screen-cognin) .screen-title h2 { margin:0; white-space:nowrap; }
+:is(#screen-classement, #screen-cognin) :is(#btn-effacer-classement, #btn-effacer-cognin) { position:absolute; left:100%; margin-left:.5rem; }
+:is(#screen-classement, #screen-cognin) > .screen-header > .actions { grid-column:3; grid-row:1; justify-self:end; margin:0; }
+:is(#screen-classement, #screen-cognin) :is(#btn-export-pdf-classement, #btn-export-pdf-cognin) { display:inline-flex; align-items:center; justify-content:center; padding:.45rem; }
+@media (max-width:650px) {
+  :is(#screen-classement, #screen-cognin) .screen-title h2 { font-size:clamp(1rem,3vw,1.5rem); }
+  :is(#screen-classement, #screen-cognin) :is(#btn-effacer-classement, #btn-effacer-cognin) { width:26px; margin-left:.2rem; }
+  :is(#screen-classement, #screen-cognin) :is(#btn-export-pdf-classement, #btn-export-pdf-cognin) { padding:.3rem; }
+}
+
+@media (max-width:480px) {
+  #screen-cognin .screen-title h2 { font-size:.85rem; }
 }
