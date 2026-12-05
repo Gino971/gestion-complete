@@ -27,15 +27,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.15'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.15'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.15'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.15'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.15'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.15'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.15'
-import { initComposition } from './lib/composition.js?v=1.1.15'
-import initTimer from './timer.js?v=1.1.15'
+} from './api.js?v=1.1.16'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.16'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.16'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.16'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.16'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.16'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.16'
+import { initComposition } from './lib/composition.js?v=1.1.16'
+import initTimer from './timer.js?v=1.1.16'
 
 let rotationTools
 let rotationScoresReady
@@ -71,7 +71,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.15'
+const APP_VERSION = '1.1.16'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -208,6 +208,29 @@ function getRequiredDivisor (playersOrSize) {
     if (typeof playersOrSize === 'number') return 3
   } catch (e) {}
   return 3
+}
+
+function fitLuckyWinnerName () {
+  const dialog = document.getElementById('lucky-result-dialog')
+  if (!dialog?.open) return
+  const title = document.getElementById('lucky-result-name'), space = dialog.querySelector('.lucky-result-content')
+  title.style.fontSize = ''
+  let size = parseFloat(getComputedStyle(title).fontSize)
+  for (let attempt = 0; attempt < 30 && size > 28 && (title.getBoundingClientRect().height + 32 > space.clientHeight || title.scrollWidth > space.clientWidth); attempt++) {
+    size = Math.max(28, size * .9);title.style.fontSize = `${size}px`
+  }
+}
+window.addEventListener('resize', fitLuckyWinnerName)
+
+function showLuckyWinner (name) {
+  const dialog = document.getElementById('lucky-result-dialog')
+  const title = document.getElementById('lucky-result-name')
+  if (!dialog || !title) return
+  title.textContent = name
+  dialog.onclick = () => dialog.close()
+  if (!dialog.open) dialog.showModal()
+  fitLuckyWinnerName()
+  document.getElementById('lucky-result-close').focus()
 }
 
 // Lucky draw handler (attached to btn-lucky-draw)
@@ -348,6 +371,7 @@ async function handleLuckyDrawClick (ev) {
         luckyWinnerByDate[dateIso] = winnerName
 
         await renderFeuilleSoiree()
+        showLuckyWinner(winnerName)
 
       } catch (ee) {
         console.error('Fallback lucky draw render failed', ee)
@@ -473,6 +497,7 @@ async function handleLuckyDrawClick (ev) {
     luckyWinnerByDate[dateIso] = winnerName
 
     await renderFeuilleSoiree()
+    showLuckyWinner(winnerName)
 
   } catch (e) {
     console.error('Lucky draw failed', e)

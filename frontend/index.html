@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.15">
+  <link rel="manifest" href="manifest.json?v=1.1.16">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.15" />
+  <link rel="stylesheet" href="style.css?v=1.1.16" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.15">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.16">
 </head>
 <body>
   <header>
@@ -602,7 +602,7 @@
           <div class="aide-prize-scroll"><table class="aide-prize-table aide-thursday-table"><caption>Jeudis — droits de table, part du club et gains par rang</caption><thead><tr><th scope="col">Joueurs</th><th scope="col">Droits de table</th><th scope="col">Club</th><th scope="col">Redistribué</th><th scope="col">1er</th><th scope="col">2e</th><th scope="col">3e</th><th scope="col">4e</th><th scope="col">5e</th><th scope="col">6e</th><th scope="col">7e</th><th scope="col">8e</th><th scope="col">9e</th></tr></thead><tbody id="aide-thursday-rows"></tbody></table></div>
           <h4>Serpentin et tirage chanceux</h4>
           <p>Avec l’option <strong>Serpentin</strong>, les places de la dernière manche sont calculées d’après le classement après validation de l’avant-dernière manche. La mention <strong>Serpentin</strong> apparaît dans le choix de manche et le plan.</p>
-          <p>Dans <strong>Tournoi</strong>, le bouton <strong>Tirage chanceux</strong>, illustré par une corne porte-bonheur napolitaine rouge, attribue 2,50 € au joueur tiré au sort. Le résultat reste visible quand vous changez d’onglet ou de date. Relancer le tirage remplace le gagnant précédent. <strong>Fin de tournoi</strong> enregistre les résultats et le gain dans le récapitulatif.</p>
+          <p>Dans <strong>Tournoi</strong>, le bouton <strong>Tirage chanceux</strong>, illustré par une corne porte-bonheur napolitaine rouge, attribue 2,50 € au joueur tiré au sort. À la fin du tirage, le nom du chanceux apparaît en très gros sur tout l’écran. Cliquez ou appuyez sur Échap pour revenir au tableau. Le résultat reste visible dans les gains quand vous changez d’onglet ou de date. Relancer le tirage remplace le gagnant précédent. <strong>Fin de tournoi</strong> enregistre les résultats et le gain dans le récapitulatif.</p>
           <h4>⏱ Minuteur</h4>
           <p>Lancez un compte à rebours pour chaque manche. Des raccourcis rapides (45, 50, 55, 60 min) sont disponibles. Quand le temps est écoulé, le bouton Minuteur clignote en rouge dans la barre de navigation.</p>
         </div>
@@ -645,9 +645,16 @@
     <!-- Theme panel removed: theming is now static via CSS variables in style.css -->
   </main>
 
+  <dialog id="lucky-result-dialog" class="lucky-result-dialog" aria-labelledby="lucky-result-name" aria-describedby="lucky-result-caption">
+    <div class="lucky-result-top"><span id="lucky-result-caption">Le chanceux</span><button type="button" id="lucky-result-close" class="btn-secondary" aria-label="Fermer le résultat du tirage chanceux">Fermer</button></div>
+    <div class="lucky-result-content"><p id="lucky-result-name"></p></div>
+    <p class="lucky-result-amount">2,50 €</p>
+    <p class="lucky-result-hint">Cliquez ou appuyez sur Échap pour revenir au tableau</p>
+  </dialog>
+
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.15"></script>
+  <script type="module" src="app.js?v=1.1.16"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>

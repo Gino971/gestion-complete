@@ -2648,7 +2648,6 @@ nav button.timer-nav-flash {
 #tbody-soiree tr.lucky-highlight > td * {
   background: #ffe000 !important;
   color: #111827 !important;
-  font-weight: 800;
   text-shadow: none !important;
 }
 #tbody-soiree tr.lucky-highlight { outline: 3px solid #fff; outline-offset: -3px; }
@@ -2662,7 +2661,7 @@ nav button.timer-nav-flash {
 }
 #liste-joueurs-tournoi .shuffled-highlight .joueur-tournoi-nom,
 #liste-joueurs-tournoi .lucky-winner-pulse .joueur-tournoi-nom { color: #111827 !important; font-weight: 800; }
-#tbody-soiree tr:has(.gain-lucky) > .col-joueur { background: #075985; color: #fff; font-weight: 800; box-shadow: inset 4px 0 #00e5ff; }
+#tbody-soiree tr:has(.gain-lucky) > .col-joueur { background: #075985; color: #fff; box-shadow: inset 4px 0 #00e5ff; }
 #tbody-soiree .col-gain .gain-lucky { display: inline-block; padding: .15rem .4rem; border-radius: 4px; background: #00e5ff; color: #071526; text-shadow: none; }
 #screen-soiree #btn-lucky-draw { background: #00e5ff; color: #071526; font-weight: 800; border: 2px solid #bdfaff; }
 #screen-soiree #btn-lucky-draw:hover { background: #8af4ff; }
@@ -2681,3 +2680,23 @@ nav button.timer-nav-flash {
 .aide-thursday-table { min-width: 1050px; }
 .aide-thursday-table th, .aide-thursday-table td { text-align: right; white-space: nowrap; }
 .aide-thursday-table th:last-child { text-align: right; }
+
+/* Highlight with color only: scaling and changing font weight resize the score columns. */
+#tbody-soiree tr.lucky-highlight,
+#tbody-soiree tr.lucky-winner-pulse { transform: none !important; animation: none !important; }
+/* Reserve room for the winner badge before the draw starts. */
+#table-soiree th:nth-child(4),
+#table-soiree td.col-gain { width: 90px; min-width: 90px; }
+
+.lucky-result-dialog {
+  position: fixed; inset: 0; margin: 0; border: 0; border-radius: 0;
+  width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  padding: clamp(1rem, 3vw, 3rem); background: #070d1a; color: #fff; cursor: pointer;
+}
+.lucky-result-dialog[open] { display: flex; flex-direction: column; }
+.lucky-result-dialog::backdrop { background: #070d1a; }
+.lucky-result-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #00e5ff; font-size: 1.4rem; }
+.lucky-result-content { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#lucky-result-name { width: 100%; margin: 1rem 0; text-align: center; overflow-wrap: anywhere; color: #ffe000; font-size: clamp(3rem, 12vw, 14rem); font-weight: 900; line-height: 1.1; }
+.lucky-result-amount { margin: .5rem 0; text-align: center; color: #00e5ff; font-size: clamp(1.75rem, 4vw, 3rem); font-weight: 800; }
+.lucky-result-hint { margin: .5rem 0 0; text-align: center; color: #b6c4d8; font-size: .9rem; }

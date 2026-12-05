@@ -35,6 +35,10 @@ app.whenReady().then(async () => {
       const button = document.getElementById('btn-lucky-draw')
       async function draw() {
         const started=Date.now()
+        const widths=()=>[...document.querySelectorAll('#thead-soiree th')].map(cell=>cell.getBoundingClientRect().width)
+        const before=widths();let maxChange=0,monitoring=true
+        const monitor=()=>{const current=widths();current.forEach((value,i)=>{maxChange=Math.max(maxChange,Math.abs(value-before[i]))});if(monitoring)requestAnimationFrame(monitor)}
+        requestAnimationFrame(monitor)
         button.click()
         const deadline = Date.now() + 30000
         while ((!document.querySelector('#tbody-soiree .gain-lucky') || button.disabled) && Date.now() < deadline) await sleep(50)
@@ -42,8 +46,22 @@ app.whenReady().then(async () => {
         assert(gain, 'Tirage chanceux did not produce a winner')
         assert(gain.textContent.includes('2.5'), 'Winner amount missing')
         assert(!button.disabled, 'Lucky animation did not finish')
+        monitoring=false
+        assert(maxChange<0.6,'Columns changed width during lucky animation: '+maxChange)
         assert(Date.now()-started<5000, 'Lucky animation exceeds five seconds')
-        return gain.closest('tr').querySelector('.col-joueur').textContent.trim()
+        const name=gain.closest('tr').querySelector('.col-joueur').textContent.trim()
+        const dialog=document.getElementById('lucky-result-dialog'),title=document.getElementById('lucky-result-name')
+        assert(dialog.open && title.textContent===name,'Fullscreen result missing or wrong winner')
+        const bounds=dialog.getBoundingClientRect()
+        assert(bounds.left===0 && bounds.top===0 && Math.abs(bounds.width-innerWidth)<1 && Math.abs(bounds.height-innerHeight)<1,'Winner result does not fill the window')
+        assert(parseFloat(getComputedStyle(title).fontSize)>=60,'Winner name is not large enough')
+        title.textContent='Un nom de joueur particulièrement long '.repeat(5);window.dispatchEvent(new Event('resize'))
+        const nameRect=title.getBoundingClientRect(),space=dialog.querySelector('.lucky-result-content').getBoundingClientRect()
+        assert(nameRect.top>=space.top && nameRect.bottom<=space.bottom && title.scrollWidth<=space.width+1,'Long winner name overflows fullscreen result')
+        title.textContent=name;window.dispatchEvent(new Event('resize'))
+        document.getElementById('lucky-result-close').click()
+        assert(!dialog.open && gain.isConnected,'Closing result lost the prize')
+        return name
       }
       const winner = await draw()
       for (const screen of ['joueurs', 'classement', 'plan']) {
