@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { getNonThursdayPlaces, getPlacesFromDefaults } from '../frontend/redistrib-helper.js'
+import { getNonThursdayPlaces, getPlacesFromDefaults, getThursdayPlaces } from '../frontend/redistrib-helper.js'
 const defaults = JSON.parse(fs.readFileSync(new URL('../frontend/build/defaults/redistributions.json', import.meta.url)))
 const supplied = [[3], [4, 2.5], [5, 3, 2.5], [6, 4, 3, 2.5], [7, 5, 4, 3, 2.5], [8, 6, 5, 4, 3, 2.5], [9, 7, 5, 4, 3, 2.5, 2.5]]
 const accepted = [
@@ -48,10 +48,120 @@ test('actual table count overrides the rounded player count, including mixed tab
   assert.deepEqual(getPlacesFromDefaults(defaults, '2026-12-05', 13, 4), [6, 4, 3, 2.5])
   assert.deepEqual(getPlacesFromDefaults(defaults, '2026-12-05', 0), [])
 })
-test('Thursday remains based on player count and preserves every existing scale', () => {
-  for (const [key, places] of Object.entries(defaults.Jeudi)) {
-    const count = Number.parseInt(key)
-    assert.deepEqual(getPlacesFromDefaults(defaults, '2026-12-03', count, 99), places)
+test('new Thursday scale matches the supplied table and overrides stale user copies', () => {
+  const expected = {
+    "3": [
+      3.5,
+      2.5
+    ],
+    "4": [
+      4,
+      2.5,
+      1.5
+    ],
+    "5": [
+      4.5,
+      3,
+      2.5
+    ],
+    "6": [
+      4.5,
+      3.5,
+      2.5,
+      1.5
+    ],
+    "7": [
+      5,
+      3.5,
+      3,
+      2.5
+    ],
+    "8": [
+      5,
+      4,
+      3,
+      2.5,
+      1.5
+    ],
+    "9": [
+      6,
+      4.5,
+      3,
+      2.5,
+      2
+    ],
+    "10": [
+      6,
+      4.5,
+      3,
+      2.5,
+      2.5,
+      1.5
+    ],
+    "11": [
+      6.5,
+      5,
+      3.5,
+      3,
+      2.5,
+      1.5
+    ],
+    "12": [
+      6.5,
+      5,
+      3.5,
+      3,
+      2.5,
+      2,
+      1.5
+    ],
+    "13": [
+      7,
+      5.5,
+      4,
+      3.5,
+      2.5,
+      2,
+      1.5
+    ],
+    "14": [
+      7,
+      5.5,
+      4,
+      3.5,
+      3,
+      2,
+      1.5,
+      1.5
+    ],
+    "15": [
+      7.5,
+      6,
+      4.5,
+      4,
+      3,
+      2,
+      1.5,
+      1.5
+    ],
+    "16": [
+      7.5,
+      6,
+      4.5,
+      4,
+      3,
+      2.5,
+      1.5,
+      1.5,
+      1.5
+    ]
+  }
+  for (const [key, places] of Object.entries(expected)) {
+    const count = Number(key)
+    assert.deepEqual(getThursdayPlaces(count), places)
+    assert.deepEqual(getPlacesFromDefaults({ Jeudi: { [`${count} joueurs`]: [999] } }, '2026-12-03', count, 99), places)
+    assert.equal(places.reduce((a, b) => a + b, 0), count * 2)
+    assert.equal(count * 2.5 - count * .5, count * 2)
   }
   assert.deepEqual(getPlacesFromDefaults(defaults, '2026-12-03', 17), [])
 })

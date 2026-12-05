@@ -2677,3 +2677,7 @@ nav button.timer-nav-flash {
 .aide-prize-table th:last-child { text-align: left; }
 .aide-prize-gains { min-width: 300px; }
 .aide-prize-gains span { display: inline-block; margin: 0 .75rem .25rem 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.aide-thursday-table { min-width: 1050px; }
+.aide-thursday-table th, .aide-thursday-table td { text-align: right; white-space: nowrap; }
+.aide-thursday-table th:last-child { text-align: right; }

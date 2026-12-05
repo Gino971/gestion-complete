@@ -1,13 +1,9 @@
-Gestion Tournoi Tarot 1.1.14
+Gestion Tournoi Tarot 1.1.15
 
-- Nouveau calcul des gains hors jeudis à partir des recettes réelles : joueurs × 2,50 €.
-- Redistribution : 50 % pour 8–9 tables, 60 % pour 10–20 tables, 70 % au-delà.
-- Répartition validée avec deux gains à 2,50 € maximum et des écarts renforcés en tête.
-- Gains arrondis au demi-euro ; enveloppe arrondie au demi-euro inférieur si nécessaire.
-- Tirage chanceux en supplément ; barème historique avant 8 tables et jeudis inchangés.
-- Nombre réel de tables pris en compte et conservé dans les nouveaux récapitulatifs.
-- Gains actualisés dès le premier tirage au sort.
-- Tirage chanceux ramené à environ 3 secondes et contrastes renforcés des deux tirages.
-- Tableau des gains et détail du calcul ajoutés à l’aide.
+- Nouveau barème du jeudi repris exactement du tableau du club, pour 3 à 16 joueurs.
+- Droits de table : 2,50 € par joueur, dont 0,50 € pour le club et 2 € redistribués.
+- Nouveau tableau détaillé du jeudi dans l’aide : recettes, club, redistribution et gains par rang.
+- Nouveau barème prioritaire sur les anciennes copies conservées dans les données locales.
+- Barème hors jeudis et données existantes conservés.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

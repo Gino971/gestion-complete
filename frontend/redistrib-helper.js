@@ -35,11 +35,125 @@ export function getNonThursdayPlaces (nbTables, nbPlayers = nbTables * 4) {
   return [...units.map(value => 3 + value / 2), 2.5, 2.5]
 }
 
+// Barème du jeudi fourni par le club : 0,50 € au club et 2 € redistribués par joueur.
+const THURSDAY_PRIZES = {
+  "3": [
+    3.5,
+    2.5
+  ],
+  "4": [
+    4,
+    2.5,
+    1.5
+  ],
+  "5": [
+    4.5,
+    3,
+    2.5
+  ],
+  "6": [
+    4.5,
+    3.5,
+    2.5,
+    1.5
+  ],
+  "7": [
+    5,
+    3.5,
+    3,
+    2.5
+  ],
+  "8": [
+    5,
+    4,
+    3,
+    2.5,
+    1.5
+  ],
+  "9": [
+    6,
+    4.5,
+    3,
+    2.5,
+    2
+  ],
+  "10": [
+    6,
+    4.5,
+    3,
+    2.5,
+    2.5,
+    1.5
+  ],
+  "11": [
+    6.5,
+    5,
+    3.5,
+    3,
+    2.5,
+    1.5
+  ],
+  "12": [
+    6.5,
+    5,
+    3.5,
+    3,
+    2.5,
+    2,
+    1.5
+  ],
+  "13": [
+    7,
+    5.5,
+    4,
+    3.5,
+    2.5,
+    2,
+    1.5
+  ],
+  "14": [
+    7,
+    5.5,
+    4,
+    3.5,
+    3,
+    2,
+    1.5,
+    1.5
+  ],
+  "15": [
+    7.5,
+    6,
+    4.5,
+    4,
+    3,
+    2,
+    1.5,
+    1.5
+  ],
+  "16": [
+    7.5,
+    6,
+    4.5,
+    4,
+    3,
+    2.5,
+    1.5,
+    1.5,
+    1.5
+  ]
+}
+export function getThursdayPlaces (nbPlayers) {
+  return THURSDAY_PRIZES[nbPlayers]?.slice() || []
+}
+
 export function getPlacesFromDefaults (data, isoDate, nbPlayers, tableCount = null) {
   if (typeof isoDate !== 'string' || !Number.isInteger(nbPlayers) || nbPlayers < 1) return []
   const [y, m, d] = isoDate.split('-').map(Number)
   const isJeudi = new Date(y, m - 1, d).getDay() === 4
   if (isJeudi) {
+    const updated = getThursdayPlaces(nbPlayers)
+    if (updated.length) return updated
     if (data?.Jeudi) {
       const keys = [String(nbPlayers), `${nbPlayers} joueur`, `${nbPlayers} joueurs`]
       for (const k of keys) {

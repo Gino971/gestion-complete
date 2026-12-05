@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.14">
+  <link rel="manifest" href="manifest.json?v=1.1.15">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.14" />
+  <link rel="stylesheet" href="style.css?v=1.1.15" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.14">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.15">
 </head>
 <body>
   <header>
@@ -597,6 +597,9 @@
           </details>
           <div class="aide-prize-scroll"><table id="aide-prize-table" class="aide-prize-table"><caption>Exemples pour 4 joueurs par table — gains du classement, hors tirage chanceux</caption><thead><tr><th scope="col">Tables</th><th scope="col">Joueurs</th><th scope="col">Recettes</th><th scope="col">Taux</th><th scope="col">Redistribué</th><th scope="col">Gains par rang</th></tr></thead><tbody id="aide-prize-rows"></tbody></table></div>
           <p>Avec des tables à 3, à 5 ou un exclu, le nombre réel de joueurs détermine les recettes : les gains peuvent donc différer des exemples. Le nombre de tables est conservé dans les nouveaux récapitulatifs. Le barème des jeudis reste distinct.</p>
+          <h4>Gains du jeudi</h4>
+          <p>Les droits de table sont de <strong>2,50 € par joueur</strong>. Le club conserve <strong>0,50 € par joueur</strong> et les <strong>2 € restants sont redistribués</strong> selon le tableau ci-dessous. Le nombre de gagnants dépend ici du nombre de joueurs, et non du nombre de tables. Les morts ne sont pas comptés. Ce barème est défini de 3 à 16 joueurs.</p>
+          <div class="aide-prize-scroll"><table class="aide-prize-table aide-thursday-table"><caption>Jeudis — droits de table, part du club et gains par rang</caption><thead><tr><th scope="col">Joueurs</th><th scope="col">Droits de table</th><th scope="col">Club</th><th scope="col">Redistribué</th><th scope="col">1er</th><th scope="col">2e</th><th scope="col">3e</th><th scope="col">4e</th><th scope="col">5e</th><th scope="col">6e</th><th scope="col">7e</th><th scope="col">8e</th><th scope="col">9e</th></tr></thead><tbody id="aide-thursday-rows"></tbody></table></div>
           <h4>Serpentin et tirage chanceux</h4>
           <p>Avec l’option <strong>Serpentin</strong>, les places de la dernière manche sont calculées d’après le classement après validation de l’avant-dernière manche. La mention <strong>Serpentin</strong> apparaît dans le choix de manche et le plan.</p>
           <p>Dans <strong>Tournoi</strong>, le bouton <strong>Tirage chanceux</strong>, illustré par une corne porte-bonheur napolitaine rouge, attribue 2,50 € au joueur tiré au sort. Le résultat reste visible quand vous changez d’onglet ou de date. Relancer le tirage remplace le gagnant précédent. <strong>Fin de tournoi</strong> enregistre les résultats et le gain dans le récapitulatif.</p>
@@ -644,7 +647,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.14"></script>
+  <script type="module" src="app.js?v=1.1.15"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>

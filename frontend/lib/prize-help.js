@@ -1,4 +1,4 @@
-import { getNonThursdayPlaces, getRedistributionRate } from '../redistrib-helper.js'
+import { getNonThursdayPlaces, getRedistributionRate, getThursdayPlaces } from '../redistrib-helper.js'
 
 export function renderPrizeHelp () {
   const body = document.getElementById('aide-prize-rows')
@@ -22,4 +22,14 @@ export function renderPrizeHelp () {
     }
     row.append(gains);body.append(row)
   }
+  const thursday = document.getElementById('aide-thursday-rows')
+  if (!thursday) return
+  thursday.replaceChildren()
+  for (let players = 3; players <= 16; players++) {
+    const prizes = getThursdayPlaces(players), row = document.createElement('tr');row.dataset.players = String(players)
+    const values = [players, money(players * 2.5), money(players * .5), money(prizes.reduce((a, b) => a + b, 0)), ...Array.from({ length: 9 }, (_, rank) => prizes[rank] === undefined ? '—' : money(prizes[rank]))]
+    for (const value of values) { const cell = document.createElement('td');cell.textContent = String(value);row.append(cell) }
+    thursday.append(row)
+  }
+
 }

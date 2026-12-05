@@ -17,12 +17,12 @@ app.whenReady().then(async () => {
     await win.webContents.executeJavaScript(`(async()=>{
       const wait=()=>new Promise(r=>setTimeout(r,150)),assert=(ok,message)=>{if(!ok)throw Error(message)}
       document.querySelector('[data-screen=soiree]').click();await wait()
-      const helpRows=document.querySelectorAll('#aide-prize-rows tr');assert(helpRows.length===15,'Prize help table missing rows');assert(helpRows[0].querySelector('td:last-child').textContent.includes('13,50'),'Help table differs from approved prizes')
+      const helpRows=document.querySelectorAll('#aide-prize-rows tr');assert(helpRows.length===15,'Prize help table missing rows');assert(helpRows[0].querySelector('td:last-child').textContent.includes('13,50'),'Help table differs from approved prizes');assert(document.querySelectorAll('#aide-thursday-rows tr').length===14,'Thursday help table missing rows')
       const snapshot=()=>Object.fromEntries([...document.querySelectorAll('#tbody-soiree tr')].map(row=>[row.querySelector('.col-joueur').textContent.trim(),[row.querySelector('.col-gain').textContent.trim(),row.querySelector('.col-rang').textContent.trim()]]))
       for(const date of ['2026-12-03','2026-12-04']){
         const field=document.getElementById('date-tournoi');field.value=date;field.dispatchEvent(new Event('change'));await wait()
         const expected=snapshot()
-        assert(expected['Test 8'][0]===(date==='2026-12-03'?'6€':'4€'),'Top player has wrong gain')
+        assert(expected['Test 8'][0]===(date==='2026-12-03'?'5€':'4€'),'Top player has wrong gain')
         for(const column of ['nom','total','gain','1','2'])for(let direction=0;direction<2;direction++){
           document.querySelector('#thead-soiree [data-sort="'+column+'"]').click();await wait()
           const actual=snapshot()
