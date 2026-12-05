@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
-const { createDirectPrinter, pdfBuffer } = require('./printing.cjs')
+const { openGeneratedPDF } = require('./pdf-file.cjs')
 const { configureDisplay } = require('./display-runtime.cjs')
 
 // Keep the historical profile when the visible product name changes.
@@ -345,39 +345,14 @@ app.whenReady().then(async () => {
     app.quit()
   })
 
-  const senderPrinters = async event => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed()) throw new Error('Fenêtre indisponible.')
-    return win.webContents.getPrintersAsync()
-  }
-  ipcMain.handle('tracking-printers', async event => {
-    const printers = await senderPrinters(event)
-    return printers.map(({ name, displayName, isDefault }) => ({ name, displayName: displayName || name, isDefault }))
+  const generatedFiles = new Set()
+  app.on('will-quit', () => {
+    for (const directory of generatedFiles) fs.rmSync(directory, { recursive: true, force: true })
   })
-  ipcMain.handle('print-tracking-pdf', async (event, payload) => {
-    const print = createDirectPrinter({ listPrinters: () => senderPrinters(event) })
-    return print(payload || {})
-  })
-
-  // Open the generated PDF externally: the macOS native print panel can
-  // crash inside PrintCore when called from Electron's embedded PDF viewer.
-  ipcMain.handle('save-tracking-pdf', async (event, payload) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed()) throw new Error('Fenêtre indisponible.')
-    const buffer = pdfBuffer(payload?.bytes)
-    const filename = typeof payload.filename === 'string' ? path.basename(payload.filename) : 'fiches-joueurs.pdf'
-    const { canceled, filePath } = await dialog.showSaveDialog(win, {
-      title: payload.open ? 'Enregistrer et ouvrir les fiches pour impression' : 'Enregistrer les fiches PDF',
-      defaultPath: filename,
-      filters: [{ name: 'Fichiers PDF', extensions: ['pdf'] }]
-    })
-    if (canceled || !filePath) return { canceled: true }
-    await fs.promises.writeFile(filePath, buffer)
-    if (payload.open) {
-      const error = await shell.openPath(filePath)
-      if (error) throw new Error('Le PDF est enregistré, mais son ouverture a échoué : ' + error)
-    }
-    return { canceled: false }
+  ipcMain.handle('open-tracking-pdf', async (_event, payload) => {
+    const result = await openGeneratedPDF(payload || {}, { openPath: filename => shell.openPath(filename), temporaryDirectory: app.getPath('temp') })
+    generatedFiles.add(result.directory)
+    return true
   })
 
   ipcMain.handle('print-to-pdf', async (event, options) => {

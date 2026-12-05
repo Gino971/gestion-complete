@@ -1,6 +1,6 @@
 {
   "name": "gestion-tournoi-tarot",
-  "version": "1.1.17",
+  "version": "1.1.18",
   "description": "Gestion Tournoi Tarot — joueurs, mouvements, scores et classements",
   "type": "module",
   "main": "main.cjs",
@@ -45,7 +45,7 @@
     "files": [
       "main.cjs",
       "preload.js",
-      "printing.cjs",
+      "pdf-file.cjs",
       "display-runtime.cjs",
       "frontend/**/*",
       "!frontend/package*.json",

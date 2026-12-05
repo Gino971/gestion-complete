@@ -65,12 +65,29 @@ export async function createTrackingSheetsPdf (plan, playerId = 0) {
     centered('manche', (columns[2] + columns[3]) / 2, tableTop + 8.1, 10)
     centered('Total', (columns[3] + columns[4]) / 2, tableTop + 6, 10)
 
+    // Four handwriting spaces, separated by three short ticks on the bottom border.
+    const scoreGuides = (leftEdge, rightEdge, rowBottom, height) => {
+      const inset = 1.2
+      const step = (rightEdge - leftEdge - 2 * inset) / 4
+      const length = Math.min(2.2, height * 0.3)
+      for (let digit = 1; digit < 4; digit++) {
+        const guideX = leftEdge + inset + digit * step
+        page.drawLine({
+          start: { x: guideX * mm, y: pageHeight - (rowBottom - length) * mm },
+          end: { x: guideX * mm, y: pageHeight - rowBottom * mm },
+          thickness: 0.25, color: grey,
+        })
+      }
+    }
+
     const positions = itinerary(plan.rotations, plan.names[id - 1], plan.exclusions)
     const rowCount = Math.max(6, positions.length)
     const rowHeight = 63 / rowCount
     for (let row = 0; row < rowCount; row++) {
       const middle = bodyTop + (row + 0.5) * rowHeight
       line(x, bodyTop + (row + 1) * rowHeight, right, bodyTop + (row + 1) * rowHeight)
+      scoreGuides(columns[2], columns[3], bodyTop + (row + 1) * rowHeight, rowHeight)
+      scoreGuides(columns[3], columns[4], bodyTop + (row + 1) * rowHeight, rowHeight)
       const position = positions[row]
       if (!position) continue
       centered(String(row + 1), (columns[0] + columns[1]) / 2, middle)
@@ -82,6 +99,7 @@ export async function createTrackingSheetsPdf (plan, playerId = 0) {
         centered(`Table ${position.table}`, placeX, middle + 1.8, 9)
       } else centered(`${position.short}${position.table}`, placeX, middle)
     }
+    scoreGuides(columns[3], columns[4], tableBottom, 11)
     const total = 'Total général'
     page.drawText(total, { x: columns[3] * mm - 3 * mm - bold.widthOfTextAtSize(total, 12),
       y: pageHeight - (bodyBottom + 5.5) * mm - 12 * 0.35, size: 12, font: bold })

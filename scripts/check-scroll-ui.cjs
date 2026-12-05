@@ -47,7 +47,7 @@ app.whenReady().then(async () => {
             const at=document.elementFromPoint(x,y)
             if(!th.contains(at))issues.push(label+' covered by '+(at?.tagName||'nothing'))
           }
-          heads.forEach(th=>checkHeading(th,screen+' heading '+th.textContent.trim()))
+          if(screen!=='recap')heads.forEach(th=>checkHeading(th,screen+' heading '+th.textContent.trim()))
           if(screen==='classement'||screen==='cognin'){
             const fixed=wrap.querySelector('table'),before=fixed.getBoundingClientRect().left
             wrap.scrollLeft=500;await wait()
@@ -64,9 +64,16 @@ app.whenReady().then(async () => {
             const detail=wrap.querySelector('.table-recap-tournoi')
             if(!detail)issues.push('Recap details missing')
             else{
-              wrap.scrollTop=180;await wait()
-              detail.querySelectorAll('thead th').forEach(th=>checkHeading(th,'Recap detail '+th.textContent.trim()))
-              heads.forEach(th=>checkHeading(th,'Recap main heading'))
+              const details=wrap.querySelector('.recap-details')
+              wrap.scrollTop+=details.getBoundingClientRect().top-wrap.getBoundingClientRect().top-2
+              await wait()
+              const header=detail.querySelector('thead th').getBoundingClientRect(),first=detail.querySelector('tbody td').getBoundingClientRect()
+              if(first.top<header.bottom-1)issues.push('Recap first player hidden behind heading')
+              details.scrollLeft=details.scrollWidth;await wait()
+              const last=detail.querySelector('thead th:last-child').getBoundingClientRect(),box=details.getBoundingClientRect()
+              if(last.right>box.right+1 || last.left<box.left)issues.push('Recap last round inaccessible after horizontal scrolling')
+              details.scrollLeft=0
+
             }
           }else{
             wrap.scrollLeft=wrap.scrollWidth;await wait()
@@ -88,18 +95,6 @@ app.whenReady().then(async () => {
         const last=list.lastElementChild,r=last.getBoundingClientRect(),box=list.getBoundingClientRect()
         if(r.right>box.right+1 || r.left<box.left-1)issues.push(id+' last player inaccessible')
         list.scrollLeft=0
-      }
-      for(const id of ['rt-pdf-dialog']){
-        const dialog=document.getElementById(id),filler=document.createElement('div');filler.style.height='1400px'
-        dialog.append(filler)
-        dialog.showModal();await wait()
-        for(const offset of [0,350]){
-          dialog.scrollTop=offset;await wait()
-          const button=dialog.querySelector('#rt-pdf-close')
-          const r=button.getBoundingClientRect(),box=dialog.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
-          if(r.top<box.top || r.bottom>box.bottom || !button.contains(at))issues.push(id+' commands not visible at scroll '+offset)
-        }
-        dialog.close();filler.remove()
       }
       document.getElementById('btn-manual-composition-joueurs').click();await wait()
       const overlay=document.getElementById('composition-overlay'),card=overlay.querySelector('.modal-card')

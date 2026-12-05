@@ -1,13 +1,9 @@
-Gestion Tournoi Tarot 1.1.17
+Gestion Tournoi Tarot 1.1.18
 
-- En-têtes uniformisés : titres centrés, icônes et commandes alignées.
-- Récapitulatif sur trois colonnes, dates cliquables, suppression et export PDF par icônes.
-- Composition des tables conservée dans les nouveaux récapitulatifs et affichée à côté de la date.
-- Points de l’exclu en jaune dans Tournoi et les nouveaux récapitulatifs.
-- Composition manuelle par insertion : glisser-déposer ou deux touchers, places actualisées et dernier joueur ajouté automatiquement.
-- Morts masqués en saisie manuelle.
-- Rencontres simplifié avec regroupement des passages aux tables à 3 et à 5.
-- Noms agrandis sur les fiches de suivi ; ouverture du PDF sans impression automatique dans le navigateur.
-- Confirmations de réussite par pouce et aide actualisée.
+- Exports PDF du classement annuel, de Cognin et du récapitulatif uniformisés, avec confirmation par pouce.
+- Fiches de suivi : un seul lien ouvre le PDF dans le lecteur habituel sur Mac et Windows ou dans un nouvel onglet du navigateur.
+- Aperçu intégré, commandes d’impression et gestion des imprimantes retirés des fiches.
+- Cases de score : trois petits traits fins sur la bordure du bas pour séparer quatre chiffres.
+- Aide actualisée.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

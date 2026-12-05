@@ -63,6 +63,7 @@ app.whenReady().then(async ()=>{
       await api.saveListeJoueurs(players)
       document.getElementById('btn-restauration').click();choose(0)
       await new Promise(r=>setTimeout(r,200))
+      await api.setRecap([{date:'2026-12-05',scores:players.map((name,i)=>[name,100-i,100-i]),tableCount:4}])
       URL.createObjectURL=createObjectURL
       api.saveTirage(players.map((nom,i)=>({nom,numero:i+1})));localStorage.setItem('tarot_mode','tables56')
     })()`)
@@ -76,19 +77,15 @@ app.whenReady().then(async ()=>{
       document.querySelector('[data-screen="rencontres"]').click();await new Promise(r=>setTimeout(r,150))
       assert(document.querySelectorAll('#rt-encounters article').length===2,'browser encounters missing')
       document.querySelector('[data-screen="parcours"]').click();await new Promise(r=>setTimeout(r,150))
-      document.getElementById('rt-pdf').click();await new Promise(r=>setTimeout(r,500))
-      assert(document.getElementById('rt-pdf-dialog').open,'browser PDF missing')
-      const url=document.getElementById('rt-pdf-download').href
+      const originalOpen=window.open
+      let url='',opened=false
+      window.open=()=>{opened=true;return {opener:null,location:{replace:value=>{url=value}},close(){}}}
+      document.getElementById('rt-pdf').click()
+      assert(opened,'PDF tab must be reserved during the user click')
+      await new Promise(r=>setTimeout(r,500))
+      window.open=originalOpen
       assert((await (await fetch(url)).arrayBuffer()).byteLength>1000,'browser PDF not generated')
-      assert(document.getElementById('rt-printer-controls').hidden,'desktop printing controls visible on web')
-      assert(document.getElementById('rt-pdf-print').textContent==='Ouvrir le PDF','PDF button should open the document')
-      let openedPDF=''
-      const capturePDF=e=>{const link=e.target.closest('a[target="_blank"]');if(link){openedPDF=link.href;e.preventDefault()}}
-      document.addEventListener('click',capturePDF,true)
-      document.getElementById('rt-pdf-print').click();await new Promise(r=>setTimeout(r,100))
-      document.removeEventListener('click',capturePDF,true)
-      assert(openedPDF===url,'PDF must open directly without requesting print')
-      document.getElementById('rt-pdf-close').click()
+      assert(!document.getElementById('rt-pdf-dialog'),'Printing dialog must be removed')
       document.querySelector('[data-screen="arbitrage"]').click();await new Promise(r=>setTimeout(r,300))
       assert(document.querySelectorAll('#arb-list .arb-library-row').length===6,'six fascicules missing on Pages')
       const query=document.getElementById('arb-query');query.value='poignee';query.dispatchEvent(new Event('input'))
@@ -104,11 +101,20 @@ app.whenReady().then(async ()=>{
       assert(parsed.pages.length===2,'browser TXT import failed')
       const pdf=await library.extractDocument(new File([await (await fetch(url)).arrayBuffer()],'fiches.pdf'))
       assert(pdf.pages.length>0,'browser PDF import failed')
+      for(const [screen,selector] of [['classement','#btn-export-pdf-classement'],['cognin','#btn-export-pdf-cognin'],['recap','.btn-export-recap-pdf']]){
+        document.querySelector('[data-screen="'+screen+'"]').click();await new Promise(r=>setTimeout(r,150))
+        document.getElementById('confirmation-overlay').classList.add('hidden')
+        document.querySelector(selector).click();await new Promise(r=>setTimeout(r,450))
+        assert(!document.getElementById('confirmation-overlay').classList.contains('hidden'),screen+' export must show thumb')
+        assert(document.getElementById('custom-dialog-overlay').classList.contains('hidden'),screen+' export must not show a dialog')
+        assert(document.getElementById('print-container').innerHTML==='',screen+' export must clean up print contents')
+      }
       document.getElementById('btn-sauvegarde').click();document.querySelector('#custom-dialog-buttons button').click();await new Promise(r=>setTimeout(r,500))
 
     })()`)
     if (!downloaded.some(name=>/^liste_joueurs_.*\.json$/.test(name))) throw new Error('Player-only download missing')
     if (!downloaded.some(name=>/^sauvegarde_tarot_.*\.json$/.test(name))) throw new Error('Browser backup download missing')
+    if (downloaded.filter(name=>name.endsWith('.pdf')).length !== 3) throw new Error('All three PDF exports must download directly: ' + JSON.stringify(downloaded))
     if (missing.length) throw new Error('Missing published assets: ' + missing.join(', '))
     if (errors.length) throw new Error(errors.join('\n'))
     console.log('PASS: Pages subdirectory, local browser storage, encounters, PDF, six fascicules, TXT/PDF imports, backup, no desktop-only API.')

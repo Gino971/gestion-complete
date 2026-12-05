@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { pdfBuffer } = require('./printing.cjs')
+const { pdfBuffer } = require('./pdf-file.cjs')
 
 function createPrintDocumentStore (directory) {
   const index = path.join(directory, 'documents.json')

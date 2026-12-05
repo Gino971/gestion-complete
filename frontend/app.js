@@ -30,15 +30,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.17'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.17'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.17'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.17'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.17'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.17'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.17'
-import { initComposition } from './lib/composition.js?v=1.1.17'
-import initTimer from './timer.js?v=1.1.17'
+} from './api.js?v=1.1.18'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.18'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.18'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.18'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.18'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.18'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.18'
+import { initComposition } from './lib/composition.js?v=1.1.18'
+import initTimer from './timer.js?v=1.1.18'
 
 let rotationTools
 let rotationScoresReady
@@ -74,7 +74,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.17'
+const APP_VERSION = '1.1.18'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -1389,60 +1389,31 @@ async function _generatePDF (container) {
   }
 }
 
-// Affiche un dialogue avec un bouton "Imprimer" qui ouvre le contenu dans un
-// nouvel onglet et lance l'impression depuis cet onglet.
-// window.print() sur la page courante ne fonctionne pas sur Chrome Android.
-// onDone est appelé après (nettoyage).
-async function triggerPrint (onDone, filename) {
-  const printContainer = document.getElementById('print-container')
-  if (!printContainer || !printContainer.innerHTML.trim()) {
-    showAlert('Rien à imprimer.')
-    if (onDone) onDone()
+// Shared export flow for standings, Cognin and individual tournament recaps.
+async function exportPreparedPDF (filename) {
+  const container = document.getElementById('print-container')
+  if (!container?.innerHTML.trim()) {
+    showAlert('Rien à exporter.')
     return
   }
-  if (!filename) filename = 'export.pdf'
-
-  const overlay = document.getElementById('custom-dialog-overlay')
-  const msgEl = document.getElementById('custom-dialog-message')
-  const btnContainer = document.getElementById('custom-dialog-buttons')
-  if (!overlay || !msgEl || !btnContainer) {
-    if (onDone) onDone()
-    return
-  }
-
-  // Afficher directement le message de génération (pas d'étape intermédiaire)
-  msgEl.textContent = 'Génération du PDF en cours…'
-  btnContainer.innerHTML = ''
-  overlay.classList.remove('hidden')
-
   try {
-    const pdfBlob = await _generatePDF(printContainer)
-    const url = URL.createObjectURL(pdfBlob)
-
-    // Tenter le téléchargement automatique
+    if (window.electronAPI?.exportPDF) {
+      const saved = await window.electronAPI.exportPDF({ landscape: true, title: filename.replace(/\.pdf$/i, '') })
+      if (saved) showConfirmation()
+      return
+    }
+    const blob = await _generatePDF(container)
+    const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-
-    overlay.classList.add('hidden')
-    if (onDone) onDone()
+    link.href = url;link.download = filename
+    document.body.append(link);link.click();link.remove()
     showConfirmation()
     setTimeout(() => URL.revokeObjectURL(url), 60000)
-  } catch (err) {
-    console.error('Erreur PDF:', err)
-    msgEl.textContent = 'Erreur : ' + (err.message || err)
-    btnContainer.innerHTML = ''
-    const btnClose = document.createElement('button')
-    btnClose.textContent = 'Fermer'
-    btnClose.className = 'custom-dialog-btn-secondary'
-    btnClose.addEventListener('click', () => {
-      overlay.classList.add('hidden')
-      if (onDone) onDone()
-    })
-    btnContainer.appendChild(btnClose)
+  } catch (error) {
+    console.error(error)
+    showAlert('Erreur lors de l’export PDF : ' + (error.message || error))
+  } finally {
+    container.innerHTML = ''
   }
 }
 
@@ -6046,41 +6017,13 @@ async function exportCurrentToPdf () {
   const isCognin = !document.getElementById('screen-cognin').classList.contains('hidden')
   const isClassement = !document.getElementById('screen-classement').classList.contains('hidden')
 
-  let pdfTitle = 'Classement'
-  if (isCognin) pdfTitle = 'Classement-Cognin'
-  if (isClassement) pdfTitle = 'Classement-Annuel'
-
   if (isClassement || isCognin) {
     await preparePrintView(isCognin ? 'cognin' : 'classement')
   }
 
-  if (window.electronAPI && window.electronAPI.exportPDF) {
-    try {
-      const res = await window.electronAPI.exportPDF({ landscape: true, title: pdfTitle })
-      if (res) showConfirmation()
-    } catch (e) {
-      console.error(e)
-      showAlert("Erreur lors de l'export PDF.")
-    }
-    document.getElementById('print-container').innerHTML = ''
-  } else {
-    // Web / Tablette : le window.print() doit être déclenché par un vrai geste utilisateur.
-    // Après un await, Chrome Android ignore silencieusement print().
-    // On affiche donc un bouton que l'utilisateur touche pour lancer l'impression.
-    const printContent = document.getElementById('print-container').innerHTML
-    if (!printContent) {
-      showAlert('Rien à exporter.')
-      return
-    }
-    // triggerPrint affiche un bouton qui appelle window.print() directement
-    // dans le handler click (vrai geste utilisateur pour Chrome Android)
-    const d = new Date()
-    const todayFr = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
-    const pdfFilename = isCognin ? `Classement Cognin au ${todayFr}.pdf` : `Classement annuel au ${todayFr}.pdf`
-    triggerPrint(() => {
-      document.getElementById('print-container').innerHTML = ''
-    }, pdfFilename)
-  }
+  const d = new Date()
+  const todayFr = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
+  await exportPreparedPDF(`${isCognin ? 'Classement Cognin' : 'Classement annuel'} au ${todayFr}.pdf`)
 }
 
 async function preparePrintView (type) {
@@ -6467,22 +6410,8 @@ async function exportRecapTournoiPDF (date) {
         </table>
     `
 
-  if (window.electronAPI && window.electronAPI.exportPDF) {
-    try {
-      const res = await window.electronAPI.exportPDF({
-        landscape: true,
-        title: `Recap_${date}`
-      })
-      if (res) showConfirmation()
-    } catch (e) {
-      console.error(e)
-      showAlert('Erreur export PDF')
-    }
-  } else {
-    const [y, m, dd] = date.split('-')
-    const dateFr = `${dd}-${m}-${y}`
-    triggerPrint(() => { container.innerHTML = '' }, `Tournoi du ${dateFr}.pdf`)
-  }
+  const [y, m, d] = date.split('-')
+  await exportPreparedPDF(`Tournoi du ${d}-${m}-${y}.pdf`)
 }
 
 const recapSortState = { col: 'date', order: 'asc' }

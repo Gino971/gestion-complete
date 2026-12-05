@@ -10,10 +10,8 @@ ipcMain.handle('print-documents', (_, { action, payload }) => {
   if (!['list', 'add', 'read', 'rename', 'remove', 'restore'].includes(action)) throw Error('Unsupported document action')
   return documents[action](payload)
 })
-for (const name of ['read-data', 'write-data', 'show-alert-dialog', 'show-confirm-dialog', 'show-choice-dialog', 'get-paths', 'save-backup', 'save-tracking-pdf', 'tracking-printers', 'print-tracking-pdf']) ipcMain.handle(name, (_, arg)=>{
-  if (name === 'tracking-printers') return data.get('noPrinters') ? [] : [{ name: 'Canon_MG3000_series', displayName: 'Canon MG3000', isDefault: true }]
-  if (name === 'print-tracking-pdf'){if (Buffer.from(arg.bytes).subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid tracking PDF');data.set('trackingPrint', arg);return { submitted: true, job: 'Canon_MG3000_series-42' }}
-  if (name === 'save-tracking-pdf'){if (Buffer.from(arg.bytes).subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid tracking PDF');data.set('trackingSave', arg);return { canceled: false }}
+for (const name of ['read-data', 'write-data', 'show-alert-dialog', 'show-confirm-dialog', 'show-choice-dialog', 'get-paths', 'save-backup', 'open-tracking-pdf']) ipcMain.handle(name, (_, arg)=>{
+  if (name === 'open-tracking-pdf'){if (Buffer.from(arg.bytes).subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid tracking PDF');data.set('trackingOpen', arg);return true}
   if (name === 'save-backup'){data.set('lastBackup', arg.content);return { success: true }}
   if (name === 'read-data') return data.get(arg) || []
   if (name === 'write-data'){data.set(arg.key, arg.data);return true}
@@ -119,31 +117,14 @@ app.whenReady().then(async ()=>{
       const importedAll=await library.extractDocument(new File([allBytes],'fiches.pdf',{type:'application/pdf'}))
       assert(importedAll.pages.length===4,'all-player PDF pagination failed')
       assert(importedAll.pages[0].includes('Joueur 4'),'fourth sheet missing from first PDF page')
-      // Desktop printing must not call Chromium's native print panel.
       window.print=()=>{throw new Error('Native printing must not be used')}
-      document.getElementById('rt-pdf').click();await new Promise(r=>setTimeout(r,1400))
-      assert(document.getElementById('rt-pdf-dialog').open,'PDF dialog missing')
-      assert(document.getElementById('rt-pdf-frame').hidden,'embedded PDF viewer must be hidden on desktop')
-      assert(document.getElementById('rt-pdf-frame').getAttribute('src')===null,'embedded PDF viewer loaded on desktop')
-      assert(document.getElementById('rt-printer').value==='Canon_MG3000_series','default printer missing')
-      document.getElementById('rt-print-copies').value='2'
-      assert(document.getElementById('rt-pdf-canvas').width>0 && document.getElementById('rt-pdf-page-count').textContent.includes('page'),'canvas preview missing: '+document.getElementById('custom-dialog-message').textContent)
-      document.getElementById('rt-pdf-print').click();await new Promise(r=>setTimeout(r,150))
-      assert(document.getElementById('rt-print-status').textContent.includes('Ajouté à la file de Canon MG3000'),'job submission feedback missing')
-      document.getElementById('rt-pdf-close').click()
+      document.getElementById('rt-pdf').click();await new Promise(r=>setTimeout(r,300))
+      assert(!document.getElementById('rt-pdf-dialog'),'Printing dialog must be removed')
+      assert(!document.getElementById('rt-print-all'),'Print buttons must be removed')
       return {before,after,pdf: Array.from(allBytes),pages:importedAll.pages.length}
     })()`)
-    if (data.get('trackingPrint')?.printer !== 'Canon_MG3000_series' || data.get('trackingPrint')?.copies !== 2) throw new Error('Direct printing did not use chosen printer and copies')
-    if (data.has('trackingSave')) throw new Error('Direct printing must not open a save dialog')
+    if (!data.get('trackingOpen')?.bytes) throw new Error('Tracking PDF not opened externally')
     fs.writeFileSync('/tmp/gestion-fiches-test.pdf', Buffer.from(result.pdf))
-    await win.webContents.executeJavaScript(`document.getElementById('rt-pdf').click()`)
-    await new Promise(resolve=>setTimeout(resolve, 1400))
-    const printScreenshot = await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-direct-print.png', printScreenshot.toPNG())
-    data.set('noPrinters', true)
-    await win.webContents.executeJavaScript(`(async()=>{document.getElementById('rt-printers-refresh').click();await new Promise(r=>setTimeout(r,150));if(!document.getElementById('rt-pdf-print').disabled || !document.getElementById('rt-print-status').textContent.includes('Aucune imprimante'))throw new Error('No-printer state missing')})()`)
-    data.set('noPrinters', false)
-    await win.webContents.executeJavaScript(`document.getElementById('rt-pdf-close').click()`)
-
     await new Promise(resolve=>setTimeout(resolve, 300));const screenshot = await win.webContents.capturePage();fs.writeFileSync('/tmp/gestion-arbitrage-test.png', screenshot.toPNG())
     await win.webContents.reload()
     await new Promise(resolve=>setTimeout(resolve, 1800))
@@ -208,13 +189,14 @@ app.whenReady().then(async ()=>{
         assert(rows[2].textContent.includes('À définir'),'serpentin should be pending')
       }
       document.getElementById('rt-pdf').click();await new Promise(r=>setTimeout(r,500))
-      const bytes=await(await fetch(document.getElementById('rt-pdf-download').href)).arrayBuffer()
+      const pdfModule=await import('./rotation-tools/print-pdf.js')
+      const {trackingPlan}=await import('./lib/tracking-plan.js')
+      const bytes=await pdfModule.createTrackingSheetsPdf({rotations:trackingPlan(app.dernierDictRotations,{serpentinRound:3}),names:players.map(p=>p.nom),count:12,rounds:3,exclusions:[]})
       const library=await import('./rotation-tools/library.js')
       const pdf=await library.extractDocument(new File([bytes],'fiches.pdf'))
       assert(pdf.pages.length===3,'12 player sheets should occupy three A4 pages')
       const pending=pdf.pages.join(' ').match(/À définir/g)||[]
       assert(pending.length===12,'PDF should have exactly one pending round per player, got '+pending.length)
-      document.getElementById('rt-pdf-close').click()
       document.getElementById('cb-serpentin').checked=false
     })()`)
     await win.webContents.executeJavaScript(`(async()=>{

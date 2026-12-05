@@ -1,3 +1,4 @@
+import { showConfirmation } from '../lib/confirmation.js'
 import { clone, signature, optimizePlan, exchange, encounters, itinerary, isMort, encounterPlan, summarizeTableVisits } from './core.js'
 import { createTrackingSheetsPdf } from './print-pdf.js'
 import { initLibrary, readLibrary, writeLibrary } from './library.js'
@@ -18,7 +19,7 @@ export function initRotationTools (api) {
     if (header) layoutObserver.observe(header)
     document.querySelectorAll('.screen-command-bar, #arb-reader .secondary-command-bar').forEach(bar => layoutObserver.observe(bar))
   }
-  let history = null, selection = null, dragged = null, pdfUrl = null, committing = false, previewTask = null
+  let history = null, selection = null, dragged = null, committing = false
   try {history = JSON.parse(localStorage.getItem(STORE) || 'null')} catch {}
   const persist = ()=>{localStorage.setItem(STORE, JSON.stringify(history))}
   const report = error=>api.notify(error.message || String(error))
@@ -164,98 +165,30 @@ export function initRotationTools (api) {
     }
     decorate()
   }
-  async function pdf (all = false, print = false) {
+  async function pdf () {
     const rotations = api.visible()
     if (!rotations || !Object.keys(rotations).length) throw new Error('Préparez le plan de table avant de créer les fiches.')
-    const names = [...$('rt-player').options].map(o=>o.value).filter(Boolean)
-    const selected = all ? '' : $('rt-player').value
-    const bytes = await createTrackingSheetsPdf({ rotations, names, count: names.length, rounds: Object.keys(rotations).length, exclusions: api.exclusions() }, selected ? names.indexOf(selected) + 1 : 0)
-    if (pdfUrl)URL.revokeObjectURL(pdfUrl)
-    const blob = new Blob([bytes], { type: 'application/pdf' });pdfUrl = URL.createObjectURL(blob)
-    const filename = selected ? 'fiche-joueur.pdf' : 'fiches-joueurs.pdf'
-    $('rt-pdf-download').href = pdfUrl;$('rt-pdf-download').download = filename
     const desktop = !!window.electronAPI
-    const direct = desktop && ['darwin', 'linux'].includes(window.electronAPI.platform)
-    $('rt-pdf-frame').hidden = desktop
-    $('rt-pdf-preview').hidden = !desktop
-    if (!desktop) $('rt-pdf-frame').src = pdfUrl
-    const saveDesktop = async (open = false)=>{
-      if (!window.electronAPI?.saveTrackingPDF) throw new Error('Fermez puis relancez Gestion pour activer la nouvelle impression PDF.')
-      await window.electronAPI.saveTrackingPDF(bytes, filename, open)
-    }
-    $('rt-pdf-download').onclick = run(async event=>{if (desktop){event.preventDefault();await saveDesktop(false)}})
-    $('rt-pdf-instructions').textContent = direct
-      ? 'Choisissez l’imprimante et le nombre de copies, puis cliquez sur Imprimer. Les fiches sont envoyées directement à l’imprimante.'
-      : desktop ? 'Pour imprimer, cliquez sur « Ouvrir pour imprimer », enregistrez le PDF puis utilisez Imprimer dans l’application PDF du Mac ou du PC.'
-        : 'Cliquez sur « Ouvrir le PDF », puis utilisez la commande Imprimer du lecteur PDF. Vous pouvez aussi télécharger ou partager le document.'
-    const file = new File([blob], filename, { type: 'application/pdf' })
-    $('rt-pdf-share').hidden = !navigator.canShare?.({ files: [file] })
-    $('rt-pdf-share').onclick = run(async ()=>{try {await navigator.share({ files: [file], title: 'Fiches de suivi' })} catch (error){if (error.name !== 'AbortError') throw error}})
-    $('rt-pdf-dialog').showModal()
-    $('rt-pdf-print').textContent = direct ? 'Imprimer' : desktop ? 'Ouvrir pour imprimer' : 'Ouvrir le PDF'
-    $('rt-printer-controls').hidden = !direct
-    $('rt-print-status').textContent = ''
-    let sending = false
-    async function refreshPrinters () {
-      const select = $('rt-printer'), preferred = select.value || localStorage.getItem('gestion_printer')
-      $('rt-pdf-print').disabled = true
-      $('rt-print-status').textContent = 'Recherche des imprimantes…'
-      try {
-        if (!window.electronAPI.getTrackingPrinters) throw new Error('Fermez puis relancez Gestion pour activer l’impression directe.')
-        const printers = await window.electronAPI.getTrackingPrinters()
-        select.replaceChildren()
-        for (const printer of printers)select.append(new Option(printer.displayName || printer.name, printer.name))
-        const base = printers.find(p=>p.name === preferred) || printers.find(p=>p.isDefault) || printers[0]
-        const dedicated = base && printers.find(p=>p.name === `Gestion_${base.name}_direct` || p.name === `Gestion_${base.name.replace(/_series$/i, '')}_direct`)
-        const chosen = dedicated || base
-        if (chosen)select.value = chosen.name
-        $('rt-pdf-print').disabled = !chosen
-        $('rt-print-status').textContent = chosen ? 'Prêt à imprimer.' : 'Aucune imprimante configurée. Ajoutez votre imprimante dans les réglages de l’ordinateur, puis actualisez.'
-      } catch (error) {
-        select.replaceChildren()
-        $('rt-print-status').textContent = error.message || 'Impossible de récupérer les imprimantes. Actualisez la liste.'
+    // Reserve the browser tab during the click, before asynchronous PDF generation.
+    const viewer = desktop ? null : window.open('about:blank', '_blank')
+    if (!desktop && !viewer) throw new Error('Autorisez l’ouverture d’un nouvel onglet pour afficher les fiches PDF.')
+    if (viewer) viewer.opener = null
+    try {
+      const names = [...$('rt-player').options].map(o=>o.value).filter(Boolean)
+      const selected = $('rt-player').value
+      const bytes = await createTrackingSheetsPdf({ rotations, names, count: names.length, rounds: Object.keys(rotations).length, exclusions: api.exclusions() }, selected ? names.indexOf(selected) + 1 : 0)
+      if (desktop) {
+        if (!window.electronAPI.openTrackingPDF) throw new Error('Fermez puis relancez l’application mise à jour pour ouvrir les fiches PDF.')
+        await window.electronAPI.openTrackingPDF(bytes, selected ? 'fiche-joueur.pdf' : 'fiches-joueurs.pdf')
+      } else {
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+        viewer.location.replace(url)
+        setTimeout(() => URL.revokeObjectURL(url), 300000)
       }
-    }
-    $('rt-printers-refresh').onclick = run(refreshPrinters)
-    $('rt-pdf-print').disabled = false
-    $('rt-pdf-print').onclick = run(async ()=>{
-      if (!direct) {
-        if (desktop) return saveDesktop(true)
-        const link = document.createElement('a')
-        link.href = pdfUrl;link.target = '_blank';link.rel = 'noopener'
-        document.body.append(link);link.click();link.remove()
-        return
-      }
-      if (sending) return
-      sending = true;$('rt-pdf-print').disabled = true;$('rt-printers-refresh').disabled = true
-      $('rt-print-status').textContent = 'Envoi à l’imprimante…'
-      try {
-        const printer = $('rt-printer').value, copies = Number($('rt-print-copies').value)
-        if (!printer) throw new Error('Choisissez une imprimante.')
-        if (!Number.isInteger(copies) || copies < 1 || copies > 99) throw new Error('Choisissez de 1 à 99 copies.')
-        const result = await window.electronAPI.printTrackingPDF(bytes, printer, copies)
-        if (!result?.submitted) throw new Error('L’imprimante n’a pas confirmé la réception du document.')
-        localStorage.setItem('gestion_printer', printer)
-        const label = $('rt-printer').selectedOptions[0].textContent
-        $('rt-print-status').textContent = `Ajouté à la file de ${label}${result.job ? ` · ${result.job}` : ''}. La sortie papier peut prendre quelques instants.`
-      } catch (error) {$('rt-print-status').textContent = error.message}
-      finally {sending = false;$('rt-pdf-print').disabled = false;$('rt-printers-refresh').disabled = false}
-    })
-    if (direct) await refreshPrinters()
-    if (desktop) {
-      // A canvas preview has no embedded PDF toolbar that could invoke the
-      // unstable native print panel. PDF.js and its worker are bundled offline.
-      if (previewTask) {await previewTask.destroy();previewTask = null}
-      const pdfjs = await import('./vendor/pdf.mjs')
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href
-      previewTask = pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: true, isEvalSupported: false })
-      const preview = await previewTask.promise
-      const page = await preview.getPage(1), canvas = $('rt-pdf-canvas')
-      const viewport = page.getViewport({ scale: 1.5 })
-      canvas.width = viewport.width;canvas.height = viewport.height
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
-      $('rt-pdf-page-count').textContent = `Aperçu de la première page · ${preview.numPages} page(s) dans le PDF.`
-      if (print && !direct) await saveDesktop(true)
+      showConfirmation()
+    } catch (error) {
+      viewer?.close()
+      throw error
     }
   }
   $('rt-player').onchange = render
@@ -264,10 +197,7 @@ export function initRotationTools (api) {
   $('rt-undo').onclick = run(()=>history?.undo.length && commit(clone(history.undo.at(-1)), 'undo'))
   $('rt-redo').onclick = run(()=>history?.redo.length && commit(clone(history.redo.at(-1)), 'redo'))
   $('rt-reset').onclick = run(()=>history && commit(clone(history.original), 'reset'))
-  $('rt-pdf').onclick = run(()=>pdf())
-  $('rt-print-all').onclick = run(()=>pdf(true, true))
-  $('rt-print-one').onclick = run(()=>pdf(false, true))
-  $('rt-pdf-close').onclick = ()=>{$('rt-pdf-dialog').close()}
+  $('rt-pdf').onclick = run(event=>{event.preventDefault();return pdf()})
   document.querySelectorAll('nav button[data-screen="rencontres"],nav button[data-screen="parcours"]').forEach(button=>button.addEventListener('click', run(async ()=>{await api.refreshPlan();render()})))
   initLibrary({ button: document.querySelector('[data-screen="arbitrage"]'), panel: $('screen-arbitrage'), notify: api.notify, confirm: api.confirm })
   return {

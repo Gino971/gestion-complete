@@ -18,7 +18,7 @@ frontend/lib/validated-rounds.js : placements validés et compatibilité des anc
 frontend/lib/dialogs.js : confirmations et saisies communes.
 frontend/lib/composition.js : composition de la première manche.
 frontend/rotation-tools/ : échanges, historique, rencontres, parcours, PDF et arbitrage.
-printing.cjs et display-runtime.cjs : impression directe et stabilité graphique.
+pdf-file.cjs et display-runtime.cjs : ouverture des PDF dans le lecteur externe et stabilité graphique.
 
 Vérifier une modification
 ------------------------

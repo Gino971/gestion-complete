@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.17">
+  <link rel="manifest" href="manifest.json?v=1.1.18">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.17" />
+  <link rel="stylesheet" href="style.css?v=1.1.18" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.17">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.18">
 </head>
 <body>
   <header>
@@ -100,9 +100,7 @@
           <button id="rt-prev" type="button" aria-label="Joueur précédent">←</button>
           <label class="rt-player-choice">Joueur <select id="rt-player"><option value="">Tous les joueurs</option></select></label>
           <button id="rt-next" type="button" aria-label="Joueur suivant">→</button>
-          <button type="button" id="rt-print-all" aria-label="Imprimer toutes les fiches">Imprimer toutes</button>
-          <button type="button" id="rt-print-one" aria-label="Imprimer la sélection">Imprimer la sélection</button>
-          <button type="button" id="rt-pdf">PDF / Canon PRINT</button>
+          <a id="rt-pdf" href="#" title="Ouvrir les fiches de la sélection dans le lecteur PDF">Ouvrir les fiches PDF</a>
         </div>
       </div>
       <div id="rt-itineraries" class="rt-grid"></div>
@@ -118,8 +116,7 @@
         <details><summary>Archives des documents</summary><div id="arb-archives"></div></details>
       </details>
     </section>
-    <dialog id="rt-pdf-dialog"><div class="dialog-command-bar"><h2>Fiches de suivi</h2><div class="rt-toolbar"><a id="rt-pdf-download">Enregistrer le PDF</a><button type="button" id="rt-pdf-share" hidden>Partager le PDF</button><button type="button" id="rt-pdf-print">Imprimer</button><button type="button" id="rt-pdf-close">Fermer</button></div><div id="rt-printer-controls" class="rt-toolbar" hidden><label>Imprimante <select id="rt-printer"></select></label><label>Copies <input id="rt-print-copies" type="number" min="1" max="99" value="1"></label><button id="rt-printers-refresh" type="button">Actualiser les imprimantes</button><span>A4 · Portrait · Recto · Taille réelle</span></div></div>
-      <p id="rt-print-status" role="status" aria-live="polite"></p><p id="rt-pdf-instructions">Pour Canon PRINT, partagez le PDF ou ouvrez le fichier enregistré dans l’application d’impression.</p><div id="rt-pdf-preview" hidden><p id="rt-pdf-page-count" role="status"></p><canvas id="rt-pdf-canvas" aria-label="Aperçu de la première page des fiches"></canvas></div><iframe id="rt-pdf-frame" title="Aperçu des fiches de suivi"></iframe></dialog>
+
 
     <!-- Input global pour le chargement de fichier, sorti des sections cachées -->
     <input type="file" id="input-backup-file" accept=".json" class="hidden" aria-label="Fichier de sauvegarde" />
@@ -519,11 +516,11 @@
         <div class="rt-card"><h3>Rotations, parcours et arbitrage</h3>
           <p>Dans le Plan en vue tables, cliquez sur deux joueurs d’une même manche ou faites glisser un joueur vers un autre pour échanger leurs places. Les manches suivantes sont recalculées ; les manches contenant des scores sont protégées. Les icônes Annuler, Rétablir et Tirage initial permettent de parcourir les modifications, conservées à la fermeture. Leurs fonctions sont indiquées au survol. Le commutateur change la vue ; les échanges sont disponibles uniquement en vue tables.</p>
           <p>Les places sont tirées au sort. Les morts sont placés automatiquement au Nord. Avec des morts ou des tables de cinq, les passages sont équilibrés en priorité, puis les rencontres répétées sont réduites.</p>
-          <p>Rencontres affiche le nombre total de répétitions du plan complet hors serpentin et regroupe les joueurs selon leur nombre de passages aux tables à 3 ou à 5, y compris ceux qui n’y passent jamais. Deux rencontres entre les mêmes joueurs comptent pour une répétition. Fiches affiche le parcours et prépare quatre fiches par page A4 avec le nom du joueur en très gros. Dans le navigateur, « Ouvrir le PDF » ouvre le document ; lancez ensuite l’impression depuis le lecteur PDF. Vous pouvez aussi enregistrer ou partager le PDF. Dans l’application Mac, l’impression directe reste disponible ; sur Windows, ouvrez le PDF dans votre lecteur habituel.</p>
+          <p>Rencontres affiche le nombre total de répétitions du plan complet hors serpentin et regroupe les joueurs selon leur nombre de passages aux tables à 3 ou à 5, y compris ceux qui n’y passent jamais. Deux rencontres entre les mêmes joueurs comptent pour une répétition. Fiches affiche le parcours et prépare quatre fiches par page A4 avec le nom du joueur en très gros. Dans les cases Score, Total et Total général, trois petits traits fins reliés à la bordure du bas séparent les quatre chiffres pour l’écriture à la main. Choisissez « Tous les joueurs » ou un joueur, puis cliquez sur « Ouvrir les fiches PDF ». Le document s’ouvre dans le lecteur habituel sur Mac et Windows, ou dans un nouvel onglet du navigateur. Lancez ensuite l’impression depuis ce lecteur ; l’app ne gère plus les imprimantes, les copies ni l’aperçu.</p>
           <p>Arbitrage permet de rechercher dans les six fascicules sans connexion. Ouvrez « Gérer la bibliothèque » pour ajouter, remplacer ou retirer un PDF ou un TXT. Les versions précédentes sont archivées et peuvent être restaurées. La sauvegarde de Gestion inclut la bibliothèque et l’historique des échanges.</p>
         </div>
 
-        <p>Les actions réussies sont confirmées par un pouce temporaire 👍. Les erreurs et les demandes de confirmation restent explicites.</p>
+        <p>Les exports PDF du classement annuel, de Cognin et du récapitulatif suivent le même fonctionnement : téléchargement dans le navigateur ou enregistrement dans l’application installée, puis confirmation par un pouce temporaire 👍. Aucun message de réussite à fermer. Les autres actions réussies utilisent aussi ce pouce. Les erreurs et les demandes de confirmation restent explicites.</p>
         <div class="aide-section">
           <h3>🖥 Installation</h3>
           <ul>
@@ -651,7 +648,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.17"></script>
+  <script type="module" src="app.js?v=1.1.18"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>
