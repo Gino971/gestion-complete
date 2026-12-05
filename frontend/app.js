@@ -1,3 +1,4 @@
+import { initIphoneScoreSign } from './lib/iphone-score-sign.js'
 import { showConfirmation } from './lib/confirmation.js'
 import { tableComposition, recapTableLabel } from './lib/recap-tables.js'
 import { isExcludedScore } from './lib/excluded-score.js'
@@ -30,15 +31,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.18'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.18'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.18'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.18'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.18'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.18'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.18'
-import { initComposition } from './lib/composition.js?v=1.1.18'
-import initTimer from './timer.js?v=1.1.18'
+} from './api.js?v=1.1.19'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.19'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.19'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.19'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.19'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.19'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.19'
+import { initComposition } from './lib/composition.js?v=1.1.19'
+import initTimer from './timer.js?v=1.1.19'
 
 let rotationTools
 let rotationScoresReady
@@ -74,7 +75,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.18'
+const APP_VERSION = '1.1.19'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -84,6 +85,8 @@ const APP_VERSION = '1.1.18'
 })()
 
 const { askConfirm, _showCustomDialog, askTextInput, askChoiceVertical } = dialogsApi
+
+initIphoneScoreSign()
 
 // User request: disable all console output in the UI (silence logs/warns/errors)
 try {
