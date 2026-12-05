@@ -2642,3 +2642,38 @@ nav button.timer-nav-flash {
 .print-doc-hover p { margin: .4rem 0; font-size: .85rem; }
 .print-doc-hover img { display: block; max-width: 100%; max-height: min(440px, calc(100vh - 110px)); width: auto; height: auto; margin: auto; background: white; }
 .print-doc-hover img[hidden] { display: none; }
+
+/* Clear, opaque highlights remain legible over striped score rows. */
+#tbody-soiree tr.lucky-highlight > td,
+#tbody-soiree tr.lucky-highlight > td * {
+  background: #ffe000 !important;
+  color: #111827 !important;
+  font-weight: 800;
+  text-shadow: none !important;
+}
+#tbody-soiree tr.lucky-highlight { outline: 3px solid #fff; outline-offset: -3px; }
+#liste-joueurs-tournoi .joueur-tournoi-row.shuffled-highlight,
+#liste-joueurs-tournoi .joueur-tournoi-row.lucky-winner-pulse {
+  background: #ffe000;
+  color: #111827;
+  outline: 3px solid #fff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 5px #111827;
+}
+#liste-joueurs-tournoi .shuffled-highlight .joueur-tournoi-nom,
+#liste-joueurs-tournoi .lucky-winner-pulse .joueur-tournoi-nom { color: #111827 !important; font-weight: 800; }
+#tbody-soiree tr:has(.gain-lucky) > .col-joueur { background: #075985; color: #fff; font-weight: 800; box-shadow: inset 4px 0 #00e5ff; }
+#tbody-soiree .col-gain .gain-lucky { display: inline-block; padding: .15rem .4rem; border-radius: 4px; background: #00e5ff; color: #071526; text-shadow: none; }
+#screen-soiree #btn-lucky-draw { background: #00e5ff; color: #071526; font-weight: 800; border: 2px solid #bdfaff; }
+#screen-soiree #btn-lucky-draw:hover { background: #8af4ff; }
+#screen-joueurs .player-draw-actions > #btn-tirage { color: #111827; border: 2px solid #fff3a0; }
+
+.aide-prize-scroll { overflow-x: auto; margin: 1rem 0; }
+.aide-prize-table { width: 100%; min-width: 700px; }
+.aide-prize-table caption { text-align: left; padding: .5rem 0; color: #b6c4d8; }
+.aide-prize-table th, .aide-prize-table td { padding: .5rem .65rem; vertical-align: top; }
+.aide-prize-table td:not(:last-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.aide-prize-table thead th { position: static; }
+.aide-prize-table th:last-child { text-align: left; }
+.aide-prize-gains { min-width: 300px; }
+.aide-prize-gains span { display: inline-block; margin: 0 .75rem .25rem 0; white-space: nowrap; font-variant-numeric: tabular-nums; }

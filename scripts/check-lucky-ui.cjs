@@ -34,6 +34,7 @@ app.whenReady().then(async () => {
       nav('soiree'); await sleep(200)
       const button = document.getElementById('btn-lucky-draw')
       async function draw() {
+        const started=Date.now()
         button.click()
         const deadline = Date.now() + 30000
         while ((!document.querySelector('#tbody-soiree .gain-lucky') || button.disabled) && Date.now() < deadline) await sleep(50)
@@ -41,6 +42,7 @@ app.whenReady().then(async () => {
         assert(gain, 'Tirage chanceux did not produce a winner')
         assert(gain.textContent.includes('2.5'), 'Winner amount missing')
         assert(!button.disabled, 'Lucky animation did not finish')
+        assert(Date.now()-started<5000, 'Lucky animation exceeds five seconds')
         return gain.closest('tr').querySelector('.col-joueur').textContent.trim()
       }
       const winner = await draw()

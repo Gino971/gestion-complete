@@ -1,9 +1,13 @@
-Gestion Tournoi Tarot 1.1.13
+Gestion Tournoi Tarot 1.1.14
 
-- Suppression du champ de recherche dans l’onglet Impressions.
-- Aide complétée : ajout et ouverture des PDF, aperçu au survol, impression depuis le lecteur, suppression et accès au dossier.
-- Explications sur les stockages distincts du navigateur et de l’application installée.
-- Procédures de transfert des PDF seuls et de sauvegarde/restauration générale.
-- Documents existants et données conservés.
+- Nouveau calcul des gains hors jeudis à partir des recettes réelles : joueurs × 2,50 €.
+- Redistribution : 50 % pour 8–9 tables, 60 % pour 10–20 tables, 70 % au-delà.
+- Répartition validée avec deux gains à 2,50 € maximum et des écarts renforcés en tête.
+- Gains arrondis au demi-euro ; enveloppe arrondie au demi-euro inférieur si nécessaire.
+- Tirage chanceux en supplément ; barème historique avant 8 tables et jeudis inchangés.
+- Nombre réel de tables pris en compte et conservé dans les nouveaux récapitulatifs.
+- Gains actualisés dès le premier tirage au sort.
+- Tirage chanceux ramené à environ 3 secondes et contrastes renforcés des deux tirages.
+- Tableau des gains et détail du calcul ajoutés à l’aide.
 
 Installateurs : Mac Intel, Mac Apple Silicon, Windows 64 bits.

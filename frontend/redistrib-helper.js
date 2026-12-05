@@ -5,14 +5,42 @@ export function normalizePlacesEntry (entry) {
   return []
 }
 
-export function getPlacesFromDefaults (data, isoDate, nbPlayers) {
-  if (!data || typeof isoDate !== 'string') return []
+// Le barème historique reste utilisé avant huit tables, hors jeudis.
+const SMALL_TABLE_PRIZES = [
+  [], [3], [4, 2.5], [5, 3, 2.5], [6, 4, 3, 2.5],
+  [7, 5, 4, 3, 2.5], [8, 6, 5, 4, 3, 2.5],
+  [9, 7, 5, 4, 3, 2.5, 2.5]
+]
+export function getRedistributionRate (nbTables) {
+  return nbTables < 8 ? null : nbTables < 10 ? 50 : nbTables <= 20 ? 60 : 70
+}
+
+export function getNonThursdayPlaces (nbTables, nbPlayers = nbTables * 4) {
+  if (!Number.isSafeInteger(nbTables) || nbTables < 1 || !Number.isSafeInteger(nbPlayers) || nbPlayers < 1) return []
+  if (nbTables < 8) return SMALL_TABLE_PRIZES[nbTables].slice()
+  // Work in half-euros. Round the envelope down so the percentage is not exceeded.
+  const budgetUnits = Math.floor(nbPlayers * 5 * getRedistributionRate(nbTables) / 100)
+  const baseUnits = (nbTables - 2) * 6 + 10
+  if (budgetUnits < baseUnits) return []
+  const extraUnits = BigInt(budgetUnits - baseUnits)
+  // Validated progression: two last prizes at 2.50, others >= 3,
+  // with a fifth-power weighting that increases the gaps at the top.
+  const weights = Array.from({ length: nbTables - 2 }, (_, rank) => BigInt(nbTables - 2 - rank) ** 5n)
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0n)
+  const units = weights.map(weight => Number(extraUnits * weight / totalWeight))
+  const remainders = weights.map((weight, rank) => ({ rank, remainder: extraUnits * weight % totalWeight }))
+  remainders.sort((a, b) => a.remainder === b.remainder ? a.rank - b.rank : a.remainder > b.remainder ? -1 : 1)
+  const remaining = Number(extraUnits) - units.reduce((sum, value) => sum + value, 0)
+  for (let i = 0; i < remaining; i++) units[remainders[i].rank]++
+  return [...units.map(value => 3 + value / 2), 2.5, 2.5]
+}
+
+export function getPlacesFromDefaults (data, isoDate, nbPlayers, tableCount = null) {
+  if (typeof isoDate !== 'string' || !Number.isInteger(nbPlayers) || nbPlayers < 1) return []
   const [y, m, d] = isoDate.split('-').map(Number)
   const isJeudi = new Date(y, m - 1, d).getDay() === 4
-
   if (isJeudi) {
-    if (data.Jeudi) {
-      // Try numeric key first, then textual singular/plural formats (e.g. "9 joueur" / "9 joueurs")
+    if (data?.Jeudi) {
       const keys = [String(nbPlayers), `${nbPlayers} joueur`, `${nbPlayers} joueurs`]
       for (const k of keys) {
         if (data.Jeudi[k]) return normalizePlacesEntry(data.Jeudi[k])
@@ -20,20 +48,9 @@ export function getPlacesFromDefaults (data, isoDate, nbPlayers) {
     }
     return []
   }
-
-  // NonJeudi: only look under NonJeudi
-  const nbTables = Math.ceil(nbPlayers / 4)
-  if (data.NonJeudi) {
-    if (data.NonJeudi.Tables && data.NonJeudi.Tables[String(nbTables)]) {
-      return normalizePlacesEntry(data.NonJeudi.Tables[String(nbTables)])
-    }
-    const keysToTry = [String(nbTables), `${nbTables} table`, `${nbTables} tables`]
-    for (const k of keysToTry) {
-      if (data.NonJeudi[k]) return normalizePlacesEntry(data.NonJeudi[k])
-    }
-  }
-
-  return []
+  // Ignore obsolete NonJeudi copies retained in old user-data folders.
+  const nbTables = Number.isSafeInteger(tableCount) && tableCount > 0 ? tableCount : Math.ceil(nbPlayers / 4)
+  return getNonThursdayPlaces(nbTables, nbPlayers)
 }
 
 export function countActivePlayersFromNames (list) {

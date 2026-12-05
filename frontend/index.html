@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gestion Tournoi Tarot</title>
   <!-- PWA : plein écran sans barres Android / onglets navigateur -->
-  <link rel="manifest" href="manifest.json?v=1.1.13">
+  <link rel="manifest" href="manifest.json?v=1.1.14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1526">
   <link rel="icon" type="image/png" sizes="192x192" href="build/tournoi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="build/tournoi-180.png">
-  <link rel="stylesheet" href="style.css?v=1.1.13" />
+  <link rel="stylesheet" href="style.css?v=1.1.14" />
   <style>
     tr.is-mort .col-joueur { color: #FFD700 !important; font-weight:700 !important; }
     tr.is-mort input.manual-manche-input.input-mort-disabled {
@@ -26,7 +26,7 @@
       opacity: 0.95 !important;
     }
   </style>
-  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.13">
+  <link rel="stylesheet" href="rotation-tools/style.css?v=1.1.14">
 </head>
 <body>
   <header>
@@ -578,6 +578,25 @@
             <li><strong>Classement annuel</strong> — Classement cumulé sur l'année.</li>
             <li><strong>Récapitulatif</strong> — Vue d'ensemble de la soirée (exportable en PDF).</li>
           </ol>
+          <h4>Calcul des gains hors jeudis</h4>
+          <p>Les recettes sont égales au <strong>nombre réel de joueurs × 2,50 €</strong>, sans compter les morts. Un gain de classement est attribué par table réellement prévue. Les pourcentages concernent ces gains ; les <strong>2,50 € du tirage chanceux sont en supplément</strong>.</p>
+          <ul>
+            <li><strong>Moins de 8 tables</strong> : le barème historique est conservé.</li>
+            <li><strong>8 ou 9 tables</strong> : redistribution de 50 % des recettes.</li>
+            <li><strong>10 à 20 tables</strong> : redistribution de 60 % des recettes.</li>
+            <li><strong>Plus de 20 tables</strong> : redistribution de 70 % des recettes.</li>
+          </ul>
+          <p>À partir de 8 tables, les deux derniers gains sont de <strong>2,50 €</strong> et les autres sont d’au moins 3 €. Les premiers reçoivent une part plus importante, selon la répartition validée ci-dessous. Tous les gains sont des multiples de 0,50 €. Si le pourcentage produit un montant intermédiaire, l’enveloppe est arrondie au demi-euro inférieur ; les arrondis des gains sont ajustés pour atteindre exactement cette enveloppe.</p>
+          <details class="aide-prize-method"><summary>Détail de la répartition et des arrondis</summary>
+            <ol>
+              <li>Réserver 2,50 € pour chacun des deux derniers gagnants et 3 € pour chacun des autres.</li>
+              <li>Répartir l’argent restant entre les autres gagnants avec des coefficients décroissants : pour 8 tables, les coefficients sont 6⁵, 5⁵, 4⁵, 3⁵, 2⁵ et 1⁵. Cette pondération crée des écarts plus marqués en tête.</li>
+              <li>Calculer chaque supplément proportionnellement à son coefficient, puis l’arrondir au demi-euro inférieur.</li>
+              <li>Attribuer les demi-euros encore disponibles aux plus grands restes d’arrondi ; en cas d’égalité, privilégier le meilleur rang.</li>
+            </ol>
+          </details>
+          <div class="aide-prize-scroll"><table id="aide-prize-table" class="aide-prize-table"><caption>Exemples pour 4 joueurs par table — gains du classement, hors tirage chanceux</caption><thead><tr><th scope="col">Tables</th><th scope="col">Joueurs</th><th scope="col">Recettes</th><th scope="col">Taux</th><th scope="col">Redistribué</th><th scope="col">Gains par rang</th></tr></thead><tbody id="aide-prize-rows"></tbody></table></div>
+          <p>Avec des tables à 3, à 5 ou un exclu, le nombre réel de joueurs détermine les recettes : les gains peuvent donc différer des exemples. Le nombre de tables est conservé dans les nouveaux récapitulatifs. Le barème des jeudis reste distinct.</p>
           <h4>Serpentin et tirage chanceux</h4>
           <p>Avec l’option <strong>Serpentin</strong>, les places de la dernière manche sont calculées d’après le classement après validation de l’avant-dernière manche. La mention <strong>Serpentin</strong> apparaît dans le choix de manche et le plan.</p>
           <p>Dans <strong>Tournoi</strong>, le bouton <strong>Tirage chanceux</strong>, illustré par une corne porte-bonheur napolitaine rouge, attribue 2,50 € au joueur tiré au sort. Le résultat reste visible quand vous changez d’onglet ou de date. Relancer le tirage remplace le gagnant précédent. <strong>Fin de tournoi</strong> enregistre les résultats et le gain dans le récapitulatif.</p>
@@ -625,7 +644,7 @@
 
   <script src="lib/jspdf.umd.min.js"></script>
   <script src="lib/jspdf.plugin.autotable.min.js"></script>
-  <script type="module" src="app.js?v=1.1.13"></script>
+  <script type="module" src="app.js?v=1.1.14"></script>
   <div id="version-badge" title="Version de l'application" style="position:fixed;bottom:4px;right:6px;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.35);background:transparent;padding:1px 4px;border-radius:3px;pointer-events:none;z-index:9999;white-space:pre;">…</div>
 </body>
 </html>

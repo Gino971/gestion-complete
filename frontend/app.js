@@ -1,3 +1,4 @@
+import { renderPrizeHelp } from './lib/prize-help.js'
 import { initPrintDocuments } from './lib/print-documents.js'
 import { exportPrintDocuments, restorePrintDocuments } from './lib/print-documents-store.js'
 import { distributionChoices } from './lib/distribution-choices.js'
@@ -26,15 +27,15 @@ import {
   setRecap,
   getExclusTournoi,
   setExclusTournoi
-} from './api.js?v=1.1.13'
-import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.13'
-import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.13'
-import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.13'
-import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.13'
-import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.13'
-import * as dialogsApi from './lib/dialogs.js?v=1.1.13'
-import { initComposition } from './lib/composition.js?v=1.1.13'
-import initTimer from './timer.js?v=1.1.13'
+} from './api.js?v=1.1.14'
+import { getPlacesFromDefaults } from './redistrib-helper.js?v=1.1.14'
+import { tirageAuSort, computeNextExclu, validateAttackerDivisibility, placeAttackerAtIndex } from './coreTournoi.js?v=1.1.14'
+import { calculRotationsRainbow, computeActiveFromBase, getMovementInfo } from './rotations.js?v=1.1.14'
+import { applyFeuilleToScoresSoiree, mergeRotationWithStoredTables } from './lib/saisie-simple.js?v=1.1.14'
+import { buildClassementFromRecap } from './lib/classement-utils.js?v=1.1.14'
+import * as dialogsApi from './lib/dialogs.js?v=1.1.14'
+import { initComposition } from './lib/composition.js?v=1.1.14'
+import initTimer from './timer.js?v=1.1.14'
 
 let rotationTools
 let rotationScoresReady
@@ -70,7 +71,7 @@ async function prepareRotationTools () {
 */
 
 // Version badge
-const APP_VERSION = '1.1.13'
+const APP_VERSION = '1.1.14'
 ;(function () {
   const badge = document.getElementById('version-badge')
   if (!badge) return
@@ -224,7 +225,7 @@ async function handleLuckyDrawClick (ev) {
     lockToken = acquireLuckyLock(dateIso)
     if (!lockToken) return
     try { if (btn) btn.disabled = true } catch (_e) {}
-    const scores = await getScoresTournoi()
+    const scores = (await getScoresTournoi()).filter(row => !isMortPlayer({ nom: row[0] }))
     if (!scores.length) {
       // Visual feedback so user knows the handler ran but there's no data to act on
       try {
@@ -358,18 +359,12 @@ async function handleLuckyDrawClick (ev) {
     // pick a random winner index and align the animation so it stops on it
     const L = eligibleRows.length
     const winnerIdx = Math.floor(Math.random() * L)
-    const baseCycles = 48
-    let totalCycles = baseCycles
-    while ((totalCycles - 1) % L !== winnerIdx) totalCycles++
-
+    const totalCycles = 32
     btn.disabled = true
-    // Precompute per-step durations (ms) so we can schedule audio+visuals precisely
-    const stepDurations = []
-    let d = 80
-    for (let s = 0; s < totalCycles; s++) {
-      stepDurations.push(d)
-      if (s > totalCycles * 0.6) d += 40
-    }
+    // Keep a brief slowdown at the end, with a fixed three-second duration.
+    const weights = Array.from({ length: totalCycles }, (_, step) => 45 + 150 * Math.pow(step / (totalCycles - 1), 3))
+    const weightTotal = weights.reduce((sum, value) => sum + value, 0)
+    const stepDurations = weights.map(weight => weight * 3000 / weightTotal)
 
     const seq = buildHighlightSequence(L, totalCycles, winnerIdx)
 
@@ -616,11 +611,20 @@ async function fetchRedistribDefaults () {
   return _redistribDefaultsCache
 }
 
-async function computeRedistribPlacesFor (isoDate, nbJoueurs) {
+function getPrizeTableCount (nbPlayers) {
+  if (!isManualModeActive()) {
+    const planned = getRotationTableCount()
+    if (planned) return planned
+    if (getMode() === 'exclu' && nbPlayers % 4 === 1) return Math.floor(nbPlayers / 4)
+    if (getMode() === 'tables56') return inferTableCountFromPlayers(nbPlayers)
+  }
+  return Math.ceil(nbPlayers / 4)
+}
+
+async function computeRedistribPlacesFor (isoDate, nbJoueurs, tableCount = getPrizeTableCount(nbJoueurs)) {
   try {
     const data = await fetchRedistribDefaults()
-    if (!data || Object.keys(data).length === 0) return []
-    return getPlacesFromDefaults(data, isoDate, nbJoueurs)
+    return getPlacesFromDefaults(data, isoDate, nbJoueurs, tableCount)
   } catch (e) {
     console.warn('computeRedistribPlacesFor failed', e)
     return []
@@ -644,7 +648,7 @@ function showSmallRedistribBanner (places, nbJoueurs, isoDate) {
       if (isJeudi) {
         miniHtml = `Barème non défini pour ${joueursLabel} le jeudi.`
       } else {
-        const nbTables = Math.ceil(nbJoueurs / 4)
+        const nbTables = getPrizeTableCount(nbJoueurs)
         const tablesLabel = nbTables === 1 ? '1 table' : `${nbTables} tables`
         miniHtml = `Barème non défini pour ${tablesLabel} (${joueursLabel}) hors jeudi.`
       }
@@ -653,7 +657,7 @@ function showSmallRedistribBanner (places, nbJoueurs, isoDate) {
         const joueursLabel = nbJoueurs === 1 ? '1 joueur' : `${nbJoueurs} joueurs`
         miniHtml = `${todayLabel} — ${joueursLabel} — ${places.map(p => `${p}€`).join(', ')}`
       } else {
-        const nbTables = Math.ceil(nbJoueurs / 4)
+        const nbTables = getPrizeTableCount(nbJoueurs)
         const tablesLabel = nbTables === 1 ? '1 table' : `${nbTables} tables`
         miniHtml = `${todayLabel} — ${tablesLabel} — ${places.map(p => `${p}€`).join(', ')}`
       }
@@ -1846,7 +1850,8 @@ function getRotationTableCount (rotations = dernierDictRotations) {
 function inferTableCountFromPlayers (playerCount, { modeExclu = false } = {}) {
   if (typeof playerCount !== 'number' || playerCount <= 0) return null
   if (playerCount % 4 === 1 && modeExclu) return Math.max(1, (playerCount - 1) / 4)
-  if (playerCount === 7 || playerCount === 11) return 2
+  if (playerCount === 7) return 2
+  if (playerCount === 11) return 3
 
   const reste = playerCount % 4
   const nbTables5 = reste
@@ -4600,30 +4605,6 @@ btnTirage.addEventListener('click', async () => {
     // Ensure the tournament date used for "gains informatif" is the current day
     try { if (inputDateTournoi) inputDateTournoi.value = getTodayIso() } catch (_e) {}
 
-    await renderFeuilleSoiree()
-    updateLuckyButtonState()
-
-    // Initialize redistrib banner (only banner; no column logic)
-    try {
-      const iso = (typeof getTodayIso === 'function') ? getTodayIso() : new Date().toISOString().slice(0, 10)
-      // Count active players for Jeudi (exclude 'Mort' placeholders). Prefer activeTirage when available.
-      let nbPlayers = 0
-      try {
-        if (Array.isArray(activeTirage)) {
-          nbPlayers = activeTirage.filter(p => !(String(p.nom || '').toUpperCase().startsWith('MORT'))).length
-        } else if (Array.isArray(listeTournoi)) {
-          nbPlayers = listeTournoi.filter(n => !String(n || '').toUpperCase().startsWith('MORT')).length
-        }
-      } catch (_e) {
-        nbPlayers = Array.isArray(listeTournoi) ? listeTournoi.length : 0
-      }
-
-      const places = await computeRedistribPlacesFor(iso, nbPlayers)
-      showSmallRedistribBanner(places, nbPlayers, iso)
-    } catch (e) {
-      console.warn('Init redistrib banner after tirage failed', e)
-    }
-
     // After tirage update ensure UI is unlocked for normal flow (unless manual mode is active)
     maybeUnlockUIForNormalFlow()
 
@@ -4746,6 +4727,31 @@ btnTirage.addEventListener('click', async () => {
 
     // Mettre à jour l'affichage des rotations (affiche aussi qui est exclu par manche)
     await updateRotationsDisplay()
+
+    // The prize schedule must use the newly constructed plan, never the previous draw.
+    await renderFeuilleSoiree()
+    updateLuckyButtonState()
+
+    // Initialize redistrib banner (only banner; no column logic)
+    try {
+      const iso = (typeof getTodayIso === 'function') ? getTodayIso() : new Date().toISOString().slice(0, 10)
+      // Count active players for Jeudi (exclude 'Mort' placeholders). Prefer activeTirage when available.
+      let nbPlayers = 0
+      try {
+        if (Array.isArray(activeTirage)) {
+          nbPlayers = activeTirage.filter(p => !(String(p.nom || '').toUpperCase().startsWith('MORT'))).length
+        } else if (Array.isArray(listeTournoi)) {
+          nbPlayers = listeTournoi.filter(n => !String(n || '').toUpperCase().startsWith('MORT')).length
+        }
+      } catch (_e) {
+        nbPlayers = Array.isArray(listeTournoi) ? listeTournoi.length : 0
+      }
+
+      const places = await computeRedistribPlacesFor(iso, nbPlayers)
+      showSmallRedistribBanner(places, nbPlayers, iso)
+    } catch (e) {
+      console.warn('Init redistrib banner after tirage failed', e)
+    }
 
     // FEEDBACK POUCE
     showConfirmation()
@@ -5698,7 +5704,7 @@ async function renderClassement () {
         const scoresT = (t.scores || []).filter(r => !String(r[0] || '').toUpperCase().startsWith('MORT'))
         const nbPlayersT = scoresT.length
         if (nbPlayersT === 0) continue
-        const placesT = getPlacesFromDefaults(defaultsData, dateT, nbPlayersT)
+        const placesT = getPlacesFromDefaults(defaultsData, dateT, nbPlayersT, t.tableCount)
         if (!placesT || placesT.length === 0) continue
         // determine rank ordering for that tournament
         const ranked = scoresT.map(r => ({ nom: r[0], total: Number(r[r.length - 1]) || 0 }))
@@ -6131,7 +6137,7 @@ async function preparePrintView (type) {
           const scoresT = (t.scores || []).filter(r => !String(r[0] || '').toUpperCase().startsWith('MORT'))
           const nbPlayersT = scoresT.length
           if (nbPlayersT === 0) continue
-          const placesT = getPlacesFromDefaults(defaultsData, t.date, nbPlayersT)
+          const placesT = getPlacesFromDefaults(defaultsData, t.date, nbPlayersT, t.tableCount)
           if (!placesT || placesT.length === 0) continue
           const ranked = scoresT.map(r => ({ nom: r[0], total: Number(r[r.length - 1]) || 0 }))
           ranked.sort((a, b) => b.total - a.total)
@@ -6167,7 +6173,7 @@ async function preparePrintView (type) {
           const scoresT = (t.scores || []).filter(r => !String(r[0] || '').toUpperCase().startsWith('MORT'))
           const nbPlayersT = scoresT.length
           if (nbPlayersT === 0) continue
-          const placesT = getPlacesFromDefaults(defaultsData, t.date, nbPlayersT)
+          const placesT = getPlacesFromDefaults(defaultsData, t.date, nbPlayersT, t.tableCount)
           if (!placesT || placesT.length === 0) continue
           const ranked = scoresT.map(r => ({ nom: r[0], total: Number(r[r.length - 1]) || 0 }))
           ranked.sort((a, b) => b.total - a.total)
@@ -6353,7 +6359,7 @@ async function exportRecapTournoiPDF (date) {
   const tour = recap.find((t) => t.date === date)
   if (!tour) return
 
-  const scores = tour.scores || []
+  const scores = (tour.scores || []).filter(row => !isMortPlayer({ nom: row[0] }))
   let rows = scores
     .filter((r) => Array.isArray(r) && r.length >= 2)
     .map((r) => {
@@ -6379,7 +6385,7 @@ async function exportRecapTournoiPDF (date) {
   // Calcul gains redistribution
   let recapPlaces = []
   try {
-    recapPlaces = await computeRedistribPlacesFor(date, nbJoueurs)
+    recapPlaces = await computeRedistribPlacesFor(date, nbJoueurs, tour.tableCount ?? Math.ceil(nbJoueurs / 4))
   } catch (_e) { recapPlaces = [] }
 
   rows = rows.map((r, i) => {
@@ -6560,7 +6566,7 @@ async function renderRecap () {
       const tour = recapData.find((t) => t.date === date)
       if (!tour) return
 
-      const scores = tour.scores || []
+      const scores = (tour.scores || []).filter(row => !isMortPlayer({ nom: row[0] }))
       // Préparation données
       let rowsData = scores.map((row) => {
         const nom = row[0]
@@ -6587,7 +6593,7 @@ async function renderRecap () {
       // Compute redistribution places for this tournament date (display-only)
       let recapPlaces = []
       try {
-        recapPlaces = await computeRedistribPlacesFor(date, nbJoueurs)
+        recapPlaces = await computeRedistribPlacesFor(date, nbJoueurs, tour.tableCount ?? Math.ceil(nbJoueurs / 4))
       } catch (_e) { recapPlaces = [] }
 
       rowsData = rowsData.map((r, i) => {
@@ -6810,7 +6816,7 @@ async function renderCognin () {
         const scoresT = (t.scores || []).filter(r => !String(r[0] || '').toUpperCase().startsWith('MORT'))
         const nbPlayersT = scoresT.length
         if (nbPlayersT === 0) continue
-        const placesT = getPlacesFromDefaults(defaultsData, t.date, nbPlayersT)
+        const placesT = getPlacesFromDefaults(defaultsData, t.date, nbPlayersT, t.tableCount)
         if (!placesT || placesT.length === 0) continue
         const ranked = scoresT.map(r => ({ nom: r[0], total: Number(r[r.length - 1]) || 0 }))
         ranked.sort((a, b) => b.total - a.total)
@@ -7154,7 +7160,7 @@ btnFinTournoi.addEventListener('click', async () => {
     }
     // Inclure les redistributions appliquées pour cette date afin de les retrouver dans le recap
     // Also persist any in-memory / displayed 'lucky' or 'rewarded' entries for this date (trace only in recap)
-    const newEntry = { date, scores: scoresSoiree }
+    const newEntry = { date, scores: scoresSoiree, tableCount: getPrizeTableCount(scoresSoiree.length) }
 
     // Each reward is reported by memory and the DOM; save it only once.
     const rewardsMap = new Map()
@@ -7243,6 +7249,7 @@ btnFinTournoi.addEventListener('click', async () => {
 });
 
 initPrintDocuments({ notify: showAlert, confirm: askConfirm })
+renderPrizeHelp()
 initTooltips()
 rotationTools = initRotationTools({
   get: () => dernierDictRotations,
